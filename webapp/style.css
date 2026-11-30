@@ -43,7 +43,7 @@ img.ic { width: 1.4em; height: 1.4em; vertical-align: -0.3em; border-radius: 4px
 .tb-chip.egez { background: linear-gradient(180deg, #0d9488, #0f766e); border-color: #2dd4bf; }
 
 /* ── Экран ── */
-#topbar { padding-top: calc(6px + var(--tg-top, 0px)); padding-right: calc(12px + var(--tg-right, 0px)); }
+#topbar { padding-top: calc(6px + var(--tg-top, 0px)); padding-right: calc(12px + var(--tg-right, 0px)); padding-left: calc(12px + var(--tg-left, 0px)); }
 #screen { position: absolute; top: calc(118px + var(--tg-top, 0px)); left: 10px; right: 10px; bottom: 10px; overflow-y: auto; padding-bottom: 30px; }
 .loading { display: block; text-align: center; margin-top: 40px; color: var(--muted); }
 .panel { background: var(--panel); border: 1.5px solid var(--line); border-radius: 16px; padding: 14px; margin-top: 12px; }
@@ -355,4 +355,11 @@ img.ic { width: 1.4em; height: 1.4em; vertical-align: -0.3em; border-radius: 4px
 @media (max-width: 560px) {
   .rank-wrap { grid-template-columns: 1fr; }
   .rank-wrap .rank-list { max-height: 30vh; }
+}
+
+/* ── Низкий ландшафт: кнопки меню иконка+текст в ряд, чтобы подписи не налезали ── */
+@media (max-height: 480px) {
+  .bsm { grid-template-columns: clamp(118px, 20vw, 168px) 1fr clamp(118px, 20vw, 168px); }
+  .bsm .col .sq { flex-direction: row; justify-content: flex-start; gap: 8px; padding: 4px 10px; aspect-ratio: auto; min-height: 40px; font-size: 16px; }
+  .bsm .col .sq span { font-size: 11px; }
 }
