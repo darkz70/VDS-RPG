@@ -17,9 +17,17 @@ if (tg) {
     if (t < 40) t = 64;
     TG_TOP = t;
     rootStyle.setProperty("--tg-top", t + "px");
-    var r = 0;
-    try { if (tg.contentSafeAreaInset && typeof tg.contentSafeAreaInset.right === "number") r = tg.contentSafeAreaInset.right; } catch (e) {}
+    var r = 0, l = 0;
+    try {
+      if (tg.contentSafeAreaInset) {
+        if (typeof tg.contentSafeAreaInset.right === "number") r = tg.contentSafeAreaInset.right;
+        if (typeof tg.contentSafeAreaInset.left === "number") l = tg.contentSafeAreaInset.left;
+      }
+    } catch (e) {}
+    // ландшафтный фулскрин: панели «✕ Закрыть» слева и «⋮» справа перекрывают чипы — фолбэк
+    if (window.innerWidth > window.innerHeight) { if (l < 90) l = 118; if (r < 90) r = 118; }
     rootStyle.setProperty("--tg-right", r + "px");
+    rootStyle.setProperty("--tg-left", l + "px");
   }
   setTgTop();
   var topTries = 0;
