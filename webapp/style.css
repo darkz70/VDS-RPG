@@ -457,3 +457,115 @@ img.ic { width: 1.4em; height: 1.4em; vertical-align: -0.3em; border-radius: 4px
   .battle-heading { align-items: flex-start; }
   .battle-round { padding: 3px 5px; }
 }
+
+/* ══ Коллекция бойцов: Brawl Stars-подобная карточка + место для описания ══ */
+.fighter-hub { display: grid; grid-template-columns: minmax(270px, .88fr) minmax(0, 1.5fr); gap: clamp(8px, 1.3vw, 15px); align-items: start; }
+.fighter-collection, .fighter-detail-panel { min-width: 0; margin-top: 10px; border-color: rgba(124,191,255,.42); background: linear-gradient(160deg, rgba(25,39,69,.97), rgba(14,21,42,.97)); }
+.fighter-collection { display: flex; flex-direction: column; max-height: calc(100vh - 178px); overflow: hidden; }
+.fighter-collection-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+.fighter-collection-head h3 { margin: 0; font-size: clamp(17px, 3vh, 22px); }
+.fighter-collection-head h3 small { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; margin-left: 4px; padding: 0 5px; border-radius: 7px; background: #152d4e; color: #9bd7ff; font-size: 12px; }
+.fighter-eyebrow { color: #8ccaff; font-size: 9px; font-weight: 900; letter-spacing: .14em; }
+.fighter-team-count { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding: 5px 8px; border: 1px solid rgba(255,255,255,.16); border-radius: 9px; background: rgba(6,14,31,.75); }
+.fighter-team-count span { color: #9fb1ce; font-size: 8px; font-weight: 900; letter-spacing: .12em; }
+.fighter-team-count b { color: #ffe37b; font-size: 14px; }
+.fighter-grid { min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: clamp(6px, .9vw, 10px); padding: 2px 4px 5px 2px; }
+.fighter-card { min-width: 0; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: clamp(6px, .9vh, 9px); border: 2px solid rgba(130,180,235,.44); border-radius: 13px; background: linear-gradient(180deg, rgba(29,57,91,.98), rgba(16,32,56,.98)); color: #fff; text-align: center; cursor: pointer; box-shadow: inset 0 2px 0 rgba(255,255,255,.12), 0 3px 0 rgba(0,0,0,.3); transition: transform .12s ease, border-color .12s ease, filter .12s ease; }
+.fighter-card:active { transform: translateY(2px); }
+.fighter-card.rarity-1 { border-color: #67b7ff; background: linear-gradient(165deg, #205e9b, #142844); }
+.fighter-card.rarity-2 { border-color: #50db8c; background: linear-gradient(165deg, #167a58, #123b3d); }
+.fighter-card.rarity-3 { border-color: #63b9ff; background: linear-gradient(165deg, #2766a1, #182b54); }
+.fighter-card.rarity-4, .fighter-card.rarity-5 { border-color: #d291ff; background: linear-gradient(165deg, #6537a3, #2b1e55); }
+.fighter-card.rarity-6 { border-color: #ffca48; background: linear-gradient(165deg, #966317, #443019); }
+.fighter-card.rarity-7 { border-color: #ff7d70; background: linear-gradient(165deg, #9e373b, #442139); }
+.fighter-card.selected { border-color: #ffe36c; box-shadow: 0 0 0 2px rgba(255,227,108,.35), 0 0 18px rgba(255,198,53,.24), inset 0 2px 0 rgba(255,255,255,.18); filter: brightness(1.08); }
+.fighter-card-ribbon { min-height: 13px; display: flex; align-items: center; justify-content: space-between; gap: 3px; color: rgba(255,255,255,.78); font-size: clamp(7px, 1.15vh, 9px); font-weight: 900; letter-spacing: .04em; }
+.fighter-card-ribbon b { color: #a6ffbd; font-size: .92em; white-space: nowrap; }
+.fighter-card-art { height: clamp(45px, 9vh, 76px); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.fighter-card-art .fighter-sprite { max-width: 90%; max-height: 100%; }
+.fighter-emoji { display: inline-flex; align-items: center; justify-content: center; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
+.fighter-card-art .fighter-emoji { font-size: clamp(32px, 6.5vh, 55px); }
+.fighter-card-name { min-width: 0; overflow: hidden; color: #fff; font-size: clamp(9px, 1.8vh, 13px); font-weight: 900; line-height: 1.08; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.fighter-card-power { display: flex; align-items: center; justify-content: center; gap: 5px; color: #ff9fe4; font-size: clamp(8px, 1.4vh, 10px); font-weight: 900; }
+.fighter-card-power b { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; border: 2px solid #ff9fe4; border-radius: 50%; background: linear-gradient(145deg,#ff60cc,#be168e); color: #fff; font-size: 10px; }
+.fighter-mini-progress { height: 4px; overflow: hidden; border-radius: 5px; background: rgba(8,12,25,.75); }
+.fighter-mini-progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#ec4cb9,#ffb4e8); }
+.fighter-card-team { min-height: 23px; padding: 3px 4px; border: 1px solid rgba(177,204,255,.4); border-radius: 7px; background: linear-gradient(180deg,#31517e,#213858); color: #ecf5ff; font-family: inherit; font-weight: 800; font-size: clamp(7px,1.35vh,10px); line-height: 1.1; cursor: pointer; }
+.fighter-card-team.in-team { border-color: #4ee27a; background: linear-gradient(180deg,#258f47,#166534); color: #e6ffeb; }
+.fighter-detail-panel { padding: clamp(9px, 1.4vh, 14px); }
+.fighter-detail-loading { min-height: 220px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-weight: 700; }
+.fighter-detail { --rarity-border: #67b7ff; min-width: 0; }
+.fighter-detail.rarity-1 { --rarity-border: #67b7ff; }
+.fighter-detail.rarity-2 { --rarity-border: #50db8c; }
+.fighter-detail.rarity-3 { --rarity-border: #63b9ff; }
+.fighter-detail.rarity-4, .fighter-detail.rarity-5 { --rarity-border: #d291ff; }
+.fighter-detail.rarity-6 { --rarity-border: #ffca48; }
+.fighter-detail.rarity-7 { --rarity-border: #ff7d70; }
+.fighter-detail-top { display: grid; grid-template-columns: minmax(125px, .65fr) minmax(0, 1.35fr); gap: clamp(8px, 1.3vw, 14px); align-items: stretch; }
+.fighter-portrait { min-height: 164px; max-height: 220px; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; border: 2px solid var(--rarity-border); border-radius: 17px; background: radial-gradient(circle at 50% 24%, rgba(139,214,255,.85), rgba(37,93,155,.92) 55%, rgba(17,32,68,.98)); box-shadow: inset 0 0 28px rgba(255,255,255,.14), 0 4px 0 rgba(0,0,0,.3); }
+.fighter-detail.rarity-4 .fighter-portrait, .fighter-detail.rarity-5 .fighter-portrait { background: radial-gradient(circle at 50% 24%, #e4adff, #8a48c7 58%, #291a55); }
+.fighter-detail.rarity-6 .fighter-portrait { background: radial-gradient(circle at 50% 24%, #fff0ad, #c58223 58%, #483116); }
+.fighter-detail.rarity-7 .fighter-portrait { background: radial-gradient(circle at 50% 24%, #ffb5a2, #ad4044 58%, #3d1d36); }
+.fighter-portrait .fighter-sprite { display: block; width: 100%; height: 100%; max-height: 218px; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 5px 4px rgba(0,0,0,.55)); }
+.fighter-portrait .fighter-emoji { align-self: center; font-size: clamp(70px, 15vh, 138px); }
+.fighter-summary { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 5px; }
+.fighter-detail-ribbon { display: flex; justify-content: space-between; align-items: center; gap: 5px; color: #ffe184; font-size: clamp(8px, 1.55vh, 11px); font-weight: 900; letter-spacing: .1em; }
+.fighter-detail-ribbon b { color: #9dffb4; letter-spacing: .02em; }
+.fighter-summary h2 { margin: 0; color: #fff; font-size: clamp(19px, 3.5vh, 29px); line-height: 1.04; text-shadow: 0 2px 3px rgba(0,0,0,.55); }
+.fighter-affinities { display: flex; gap: 4px; flex-wrap: wrap; }
+.fighter-affinity { display: inline-block; padding: 3px 7px; border: 1px solid rgba(160,197,255,.45); border-radius: 7px; background: rgba(11,23,44,.72); color: #dcecff; font-size: clamp(8px, 1.4vh, 10px); font-weight: 800; }
+.fighter-type { color: #b8c9e7; font-size: clamp(8px, 1.35vh, 10px); font-weight: 800; }
+.fighter-detail .bs-power { margin: 2px 0 0; padding: 6px 8px; }
+.fighter-detail .bs-lvl { width: 38px; height: 38px; font-size: 17px; }
+.fighter-detail .bs-seg { height: 8px; }
+.fighter-stats { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5px; margin-top: 8px; }
+.fighter-stats .bs-stat { min-width: 0; margin: 0; padding: 4px 7px; border-width: 1.5px; border-radius: 9px; }
+.fighter-stats .bs-stat i { width: 29px; height: 29px; font-size: 14px; border-radius: 7px; }
+.fighter-stats .bs-stat-b b { font-size: clamp(8px, 1.35vh, 10px); }
+.fighter-stats .bs-stat-b span { font-size: clamp(13px, 2.2vh, 17px); }
+.fighter-description { min-height: 76px; margin-top: 8px; padding: 8px 10px; border: 1px solid rgba(255,255,255,.18); border-left: 4px solid var(--rarity-border); border-radius: 10px; background: rgba(5,12,25,.64); }
+.fighter-description-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: #9fd8ff; font-size: 10px; letter-spacing: .09em; }
+.fighter-description-title span { color: #bacbe5; font-size: 9px; letter-spacing: 0; }
+.fighter-description p { min-height: 28px; margin-top: 5px; color: #e0e9f7; font-size: clamp(10px, 1.7vh, 13px); line-height: 1.35; }
+.fighter-gear-row { justify-content: flex-start; margin: 8px 0; }
+.fighter-gear-row .bs-chip { min-width: 42px; padding: 4px 7px; border-width: 1.5px; border-radius: 9px; }
+.fighter-gear-row .bs-chip i { font-size: 16px; }
+.fighter-detail-actions { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) minmax(0,.9fr); gap: 6px; }
+.fighter-detail-actions .btn { min-width: 0; min-height: 42px; padding: 6px 8px; font-size: clamp(9px, 1.6vh, 12px); line-height: 1.15; }
+.fighter-detail-actions .fighter-upgrade { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 5px 8px !important; font-size: clamp(11px, 2.2vh, 16px) !important; }
+.fighter-upgrade small { font-size: .68em; font-weight: 900; }
+.fighter-team-action.in-team { border-color: #4ade80; background: linear-gradient(180deg,#258f47,#166534); }
+.fighter-max-evo { min-height: 42px; display: flex; align-items: center; justify-content: center; padding: 5px 8px; border-radius: 12px; background: linear-gradient(180deg,#fff4a8,#f4ad17); color: #5d3400; font-size: clamp(10px,1.7vh,13px); font-weight: 1000; text-align: center; }
+@media (max-width: 1050px) {
+  .fighter-hub { grid-template-columns: minmax(250px, .85fr) minmax(0, 1.25fr); }
+  .fighter-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 760px) {
+  .fighter-hub { grid-template-columns: 1fr; }
+  .fighter-collection { max-height: none; }
+  .fighter-grid { grid-template-columns: repeat(4, minmax(0,1fr)); max-height: 220px; }
+}
+@media (max-width: 520px) {
+  .fighter-detail-top { grid-template-columns: minmax(90px,.55fr) minmax(0,1fr); }
+  .fighter-portrait { min-height: 130px; }
+  .fighter-detail-actions { grid-template-columns: 1fr 1fr; }
+  .fighter-detail-actions .fighter-upgrade { grid-column: 1 / -1; }
+  .fighter-card-ribbon { letter-spacing: 0; }
+}
+@media (max-height: 480px) {
+  .fighter-collection { max-height: calc(100vh - 162px); }
+  .fighter-grid { gap: 5px; }
+  .fighter-card { padding: 4px; gap: 2px; }
+  .fighter-card-art { height: 42px; }
+  .fighter-card-name { font-size: 9px; }
+  .fighter-card-team { min-height: 20px; padding: 2px; }
+  .fighter-detail-top { grid-template-columns: minmax(118px,.6fr) minmax(0,1.4fr); }
+  .fighter-portrait { min-height: 126px; max-height: 160px; }
+  .fighter-summary { gap: 3px; }
+  .fighter-detail .bs-power { padding: 4px 6px; }
+  .fighter-stats { gap: 4px; margin-top: 5px; }
+  .fighter-stats .bs-stat { padding: 3px 5px; }
+  .fighter-description { min-height: 64px; margin-top: 5px; padding: 6px 8px; }
+  .fighter-gear-row { margin: 5px 0; }
+  .fighter-detail-actions .btn { min-height: 34px; }
+}
