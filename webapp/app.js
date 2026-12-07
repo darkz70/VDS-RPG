@@ -51,6 +51,7 @@ var MAP_CHAPTER = 1;  // выбранная глава на карте
 var BATTLE = null;    // сессия боя
 var BATTLE_TARGET = 0;
 var STANCE = {};      // char_id -> "attack"|"defend"
+var BATTLE_BUSY = false; // блокируем двойное отправление хода
 
 function charFaceFor(c) {
   if (!c) return "🦸";
@@ -386,6 +387,7 @@ async function rankedStartGo(banCount, picksFromModal) {
     toast(r.error); return;
   }
   BATTLE = r.battle || r;
+  BATTLE_BUSY = false;
   BATTLE_TARGET = 0;
   STANCE = {};
   (BATTLE.fighters || []).forEach(function (f) { STANCE[f.char_id] = "attack"; });
@@ -461,6 +463,7 @@ async function startBattle(chapter, loc) {
   var r = await api("/api/battle/start", { chapter: chapter, loc: loc });
   if (!r.ok) { toast(r.error); return; }
   BATTLE = r.battle || r;
+  BATTLE_BUSY = false;
   BATTLE_TARGET = 0;
   STANCE = {};
   (BATTLE.fighters || []).forEach(function (f) { STANCE[f.char_id] = "attack"; });
@@ -468,40 +471,97 @@ async function startBattle(chapter, loc) {
   TAB = "battle";
   render();
 }
-function hpBar(hp, max) {
-  var p = max > 0 ? Math.max(0, Math.round(100 * hp / max)) : 0;
-  return '<div class="hpb"><i style="width:' + p + '%"></i></div>';
+function battlePct(value, max) {
+  if (!(max > 0)) return 0;
+  return Math.max(0, Math.min(100, Math.round(100 * Number(value || 0) / Number(max))));
+}
+function battleMeter(type, label, value, max) {
+  var val = Math.max(0, Math.round(Number(value || 0)));
+  var top = Math.max(0, Math.round(Number(max || 0)));
+  return '<div class="battle-stat ' + type + '"><div class="battle-stat-label"><span>' + label + '</span><b>' + val + ' / ' + top + '</b></div>' +
+    '<div class="battle-meter ' + type + '"><i style="width:' + battlePct(value, max) + '%"></i></div></div>';
+}
+function battleUnitArt(u, playerSide) {
+  var src = '/app/img/battle/fighter.png?v=20261207a';
+  if (playerSide || u.mtype === "rank") {
+    return '<img class="battle-sprite-img' + (playerSide ? ' ally' : ' rival') + '" src="' + src + '" alt="">';
+  }
+  var faces = { weak: "🦇", medium: "👾", strong: "👹", boss: "🐉" };
+  return '<span class="battle-monster">' + (faces[u.mtype] || "👾") + '</span>';
+}
+function battleUnitMarkup(u, playerSide) {
+  var dead = Number(u.hp) <= 0;
+  var selected = !playerSide && !dead && Number(u.idx) === Number(BATTLE_TARGET);
+  var cls = 'battle-unit ' + (playerSide ? 'ally' : 'enemy') + (dead ? ' dead' : '') + (selected ? ' selected' : '');
+  var open = playerSide
+    ? '<div class="' + cls + '">'
+    : '<button type="button" class="' + cls + '" onclick="setBattleTarget(' + Number(u.idx) + ')" aria-pressed="' + (selected ? 'true' : 'false') + '"' + (dead || BATTLE_BUSY ? ' disabled' : '') + '>';
+  var close = playerSide ? '</div>' : '</button>';
+  var hp = Number(u.hp || 0), maxHp = Number(u.max_hp || 0);
+  var armor = Number(u.armor || 0), maxArmor = Number(u.max_armor || 0);
+  var actions = '';
+  if (playerSide) {
+    var cid = String(u.char_id || "");
+    var stance = STANCE[cid] || "attack";
+    actions = '<div class="battle-actions">' +
+      '<button type="button" class="battle-action' + (stance !== "defend" ? ' active' : '') + '" onclick="setStance(&quot;' + esc(cid) + '&quot;,&quot;attack&quot;)"' + (dead || BATTLE_BUSY ? ' disabled' : '') + ' aria-label="Атаковать">⚔️ Атака</button>' +
+      '<button type="button" class="battle-action' + (stance === "defend" ? ' active' : '') + '" onclick="setStance(&quot;' + esc(cid) + '&quot;,&quot;defend&quot;)"' + (dead || BATTLE_BUSY ? ' disabled' : '') + ' aria-label="Защищаться">🛡 Защита</button>' +
+      '</div>';
+  }
+  return open +
+    '<div class="battle-figure">' + battleUnitArt(u, playerSide) + (dead ? '<span class="battle-fallen">ПАЛ</span>' : '') + '</div>' +
+    '<div class="battle-unit-info"><div class="battle-unit-name">' + esc(u.name) + (playerSide && u.level ? '<small>ур. ' + Number(u.level) + '</small>' : '') + '</div>' +
+      battleMeter('hp', '❤️ HP', hp, maxHp) + battleMeter('armor', '🛡 БРОНЯ', armor, maxArmor) + actions +
+    '</div>' + close;
+}
+function battleSideMarkup(units, playerSide) {
+  var n = units.length;
+  var sizeClass = n <= 3 ? 'n' + n : 'n-more';
+  var title = playerSide ? 'ВАШ ОТРЯД' : (BATTLE.opponent ? 'СОПЕРНИК' : 'ПРОТИВНИКИ');
+  var html = '<div class="battle-side ' + (playerSide ? 'player-side' : 'enemy-side') + '"><div class="battle-side-label">' + title + ' <b>' + n + '</b></div>' +
+    '<div class="battle-units ' + sizeClass + '">';
+  units.forEach(function (u) { html += battleUnitMarkup(u, playerSide); });
+  return html + '</div></div>';
 }
 function renderBattle() {
   if (!BATTLE || BATTLE.over) { TAB = "map"; render(); return; }
   var s = BATTLE;
-  var you = '<div class="side">';
-  (s.fighters || []).forEach(function (u) {
-    var dead = u.hp <= 0;
-    you += '<div class="unit' + (dead ? " dead" : "") + '">' +
-      '<b>' + esc(u.name) + '</b> <span class="muted">' + u.hp + '/' + u.max_hp + '</span>' + hpBar(u.hp, u.max_hp) +
-      '<div class="stances">' +
-        '<button class="btn' + (STANCE[u.char_id] !== "defend" ? " on" : "") + '" onclick="setStance(\'' + u.char_id + '\',\'attack\')">⚔️</button>' +
-        '<button class="btn' + (STANCE[u.char_id] === "defend" ? " on" : "") + '" onclick="setStance(\'' + u.char_id + '\',\'defend\')">🛡</button>' +
-      '</div></div>';
+  var fighters = s.fighters || [], enemies = s.enemies || [];
+  var aliveTarget = null;
+  enemies.forEach(function (e) {
+    if (aliveTarget === null && Number(e.hp) > 0) aliveTarget = Number(e.idx);
   });
-  you += '</div>';
-  var foes = '<div class="side">';
-  (s.enemies || []).forEach(function (u, i) {
-    var dead = u.hp <= 0;
-    foes += '<div class="unit' + (dead ? " dead" : "") + (i === BATTLE_TARGET ? " sel" : "") + '" onclick="BATTLE_TARGET=' + i + ';renderBattle()">' +
-      '<b>' + esc(u.name) + '</b> <span class="muted">' + u.hp + '/' + u.max_hp + '</span>' + hpBar(u.hp, u.max_hp) + '</div>';
-  });
-  foes += '</div>';
-  var log = "";
-  (s.log || []).forEach(function (l) { log += '<div>' + esc(l) + '</div>'; });
-  screen.innerHTML =
-    '<div class="panel"><h3>' + (s.opponent ? "🏆 " + esc(s.opponent) + (s.opponent_is_bot ? " 🤖" : " 👤") : "⚔️ Глава " + s.chapter + " · локация " + s.loc) + " — раунд " + s.round + '</h3>' +
-      '<div class="arena">' + you + foes + '</div>' +
-      '<div class="battle-controls"><button class="btn" onclick="battleTurn()">⚔️ Сделать ход</button><button class="btn small" onclick="abandonBattle()">🏳 Сдаться</button></div>' +
-      '<div class="log">' + log + '</div></div>';
+  if (aliveTarget !== null && !enemies.some(function (e) { return Number(e.idx) === Number(BATTLE_TARGET) && Number(e.hp) > 0; })) {
+    BATTLE_TARGET = aliveTarget;
+  }
+  var formation = fighters.length + 'v' + enemies.length;
+  var formationClass = fighters.length <= 3 && enemies.length <= 3 ? 'form-' + formation : 'form-many';
+  var title = s.opponent
+    ? '🏆 Ранкед · ' + esc(s.opponent) + (s.opponent_is_bot ? ' 🤖' : ' 👤')
+    : '🗺 Глава ' + Number(s.chapter) + ' · локация ' + Number(s.loc);
+  var log = '';
+  (s.log || []).slice(-8).forEach(function (line) { log += '<div>' + esc(line) + '</div>'; });
+  screen.innerHTML = '<div class="battle-screen' + (BATTLE_BUSY ? ' resolving' : '') + '">' +
+    '<div class="battle-heading"><div class="battle-title">' + title + '</div><div class="battle-round">РАУНД ' + Number(s.round || 1) + ' <i>·</i> ' + fighters.length + ' × ' + enemies.length + '</div></div>' +
+    '<div class="battle-stage ' + formationClass + '" data-formation="' + formation + '">' +
+      battleSideMarkup(fighters, true) + '<div class="battle-vs">⚔️</div>' + battleSideMarkup(enemies, false) +
+    '</div>' +
+    '<div class="battle-footer"><div class="battle-controls">' +
+      '<button class="btn btn-play" id="battle-turn-btn" onclick="battleTurn()"' + (BATTLE_BUSY ? ' disabled' : '') + '>' + (BATTLE_BUSY ? '⏳ Ход…' : '⚔️ Выполнить ход') + '</button>' +
+      '<button class="btn small" onclick="abandonBattle()"' + (BATTLE_BUSY ? ' disabled' : '') + '>🏳 Сдаться</button></div>' +
+      '<div class="battle-hint">Выбери цель справа и задай каждому бойцу атаку или защиту.</div>' +
+      '<div class="battle-log">' + log + '</div></div></div>';
 }
-function setStance(cid, st) { STANCE[cid] = st; renderBattle(); }
+function setBattleTarget(idx) {
+  if (BATTLE_BUSY) return;
+  BATTLE_TARGET = Number(idx);
+  renderBattle();
+}
+function setStance(cid, st) {
+  if (BATTLE_BUSY) return;
+  STANCE[cid] = st;
+  renderBattle();
+}
 function battleEnd(r) {
   var win = BATTLE.win;
   var wasRanked = !!BATTLE.opponent;
@@ -527,7 +587,7 @@ function battleEnd(r) {
 }
 
 async function abandonBattle() {
-  if (!BATTLE) return;
+  if (!BATTLE || BATTLE_BUSY) return;
   if (BATTLE.opponent) {
     if (!confirm("Сдаться? Это поражение + бан 30 мин")) return;
     var r = await api("/api/battle/abandon", {});
@@ -537,15 +597,30 @@ async function abandonBattle() {
   BATTLE = null; TAB = "map"; render();
 }
 async function battleTurn() {
+  if (!BATTLE || BATTLE_BUSY) return;
+  BATTLE_BUSY = true;
+  var button = $("#battle-turn-btn");
+  var shell = $(".battle-screen");
+  if (button) { button.disabled = true; button.textContent = "⏳ Ход…"; }
+  if (shell) shell.classList.add("resolving");
   var actions = [];
   (BATTLE.fighters || []).forEach(function (u) {
     if (u.hp > 0) actions.push({ char_id: u.char_id, type: STANCE[u.char_id] || "attack", target: BATTLE_TARGET });
   });
-  var r = await api("/api/battle/turn", { actions: actions });
-  if (!r.ok) { toast(r.error); return; }
-  BATTLE = r.battle || r;
-  if (BATTLE.over) { battleEnd(r); return; }
-  renderBattle();
+  var rerender = false;
+  try {
+    var r = await api("/api/battle/turn", { actions: actions });
+    if (!r.ok) { toast(r.error); rerender = true; return; }
+    BATTLE = r.battle || r;
+    if (BATTLE.over) { BATTLE_BUSY = false; battleEnd(r); return; }
+    rerender = true;
+  } catch (e) {
+    toast("Не удалось выполнить ход");
+    rerender = true;
+  } finally {
+    BATTLE_BUSY = false;
+    if (rerender && BATTLE && !BATTLE.over) renderBattle();
+  }
 }
 
 /* ── Персонажи ── */
