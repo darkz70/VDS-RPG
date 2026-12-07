@@ -182,6 +182,10 @@ rv = client.get("/health")
 check("health", rv.get_json()["ok"])
 rv = client.get("/app/")
 check("мини-апп отдаёт index.html", rv.status_code == 200 and b"telegram-web-app.js" in rv.data)
+rv = client.get("/app/img/battle/arena.jpg")
+check("фон боевой арены отдаётся из статики", rv.status_code == 200 and rv.mimetype == "image/jpeg")
+rv = client.get("/app/img/battle/fighter.png")
+check("спрайт бойца отдаётся из статики", rv.status_code == 200 and rv.mimetype == "image/png")
 rv = client.get("/app/app.js")
 check("в app.js есть requestFullscreen + lockOrientation",
       rv.status_code == 200 and b"requestFullscreen" in rv.data and b"lockOrientation" in rv.data)
@@ -269,6 +273,10 @@ print("ALL TESTS PASSED ✅")
 # --- Пошаговая боёвка ---
 sb = engine.start_battle(bp, 2, 1)
 check("start_battle создаёт сессию", sb["ok"] and sb["battle"]["round"] == 1)
+view = sb.get("battle", {})
+all_units = (view.get("fighters") or []) + (view.get("enemies") or [])
+check("сцена боя отдаёт HP и броню для каждого бойца",
+      bool(all_units) and all(all(k in u for k in ("hp", "max_hp", "armor", "max_armor")) for u in all_units))
 turns = 0
 while bp.get("battle_session") and turns < 45:
     acts = [{"char_id": f["char_id"], "type": "attack", "target": bp["battle_session"]["enemies"][0]["idx"]}
@@ -276,5 +284,6 @@ while bp.get("battle_session") and turns < 45:
     rr = engine.battle_turn(bp, acts)
     turns += 1
 check("пошаговый бой завершился победой", rr["ok"] and rr["battle"]["over"] and rr["battle"]["win"])
+check("попадания изнашивают броню", any(e["armor"] < e["max_armor"] for e in rr["battle"]["enemies"]))
 check("за победу выданы награды", rr.get("rewards") is not None and rr["rewards"]["exp"] > 0)
 check("сессия очищена после боя", bp.get("battle_session") is None)

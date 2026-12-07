@@ -432,7 +432,7 @@ def ranked_start(player: dict, opponent: dict | None = None, bans: list | None =
         st = char_stats(c, player)
         fighters.append({
             "kind": "player", "ref": c, "char_id": cid, "name": c["name"], "stats": st,
-            "hp": st["hp"], "max_hp": st["hp"], "def": st["def"],
+            "hp": st["hp"], "max_hp": st["hp"], "def": st["def"], "max_def": st["def"],
             "affs": list(c["affinities"]), "dmg_type": c["dmg_type"],
             "level": c["level"], "evo": c["evo"], "defending": False,
         })
@@ -451,7 +451,7 @@ def ranked_start(player: dict, opponent: dict | None = None, bans: list | None =
             enemies.append({
                 "kind": "enemy", "idx": i,
                 "name": oc["name"], "mtype": "rank",
-                "hp": st["hp"], "max_hp": st["hp"], "def": st["def"], "dmg": char_damage(oc, st),
+                "hp": st["hp"], "max_hp": st["hp"], "def": st["def"], "max_def": st["def"], "dmg": char_damage(oc, st),
                 "affs": list(oc["affinities"]), "exp": 0,
             })
         title = f"🏆 Ранговый бой! Соперник: {opp_name}"
@@ -465,7 +465,7 @@ def ranked_start(player: dict, opponent: dict | None = None, bans: list | None =
                 "kind": "enemy", "idx": i,
                 "name": opp_name, "mtype": "rank",
                 "hp": int(st["hp"] * bot_mult), "max_hp": int(st["hp"] * bot_mult),
-                "def": int(st["def"] * bot_mult), "dmg": char_damage(c, st) * bot_mult,
+                "def": int(st["def"] * bot_mult), "max_def": int(st["def"] * bot_mult), "dmg": char_damage(c, st) * bot_mult,
                 "affs": list(c["affinities"]), "exp": 0,
             })
         title = f"🏆 Ранговый бой! Бот: {opp_name}"
@@ -810,7 +810,7 @@ def _battle_setup(player, chapter, loc_n):
         st = char_stats(c, player)
         fighters.append({
             "kind": "player", "ref": c, "char_id": cid, "name": c["name"], "stats": st,
-            "hp": st["hp"], "max_hp": st["hp"], "def": st["def"],
+            "hp": st["hp"], "max_hp": st["hp"], "def": st["def"], "max_def": st["def"],
             "affs": list(c["affinities"]), "dmg_type": c["dmg_type"],
             "level": c["level"], "evo": c["evo"], "defending": False,
         })
@@ -819,7 +819,7 @@ def _battle_setup(player, chapter, loc_n):
         s = D.mob_stats(m, chapter)
         enemies.append({
             "kind": "enemy", "idx": i, "name": D.mob_name(loc["theme"]["id"], m, i, len(loc["mobs"])), "mtype": m,
-            "hp": s["hp"], "max_hp": s["hp"], "def": s["def"], "dmg": s["dmg"],
+            "hp": s["hp"], "max_hp": s["hp"], "def": s["def"], "max_def": s["def"], "dmg": s["dmg"],
             "affs": [s["aff"]], "exp": s["exp"],
         })
     return (loc, fighters, enemies), None
@@ -830,8 +830,19 @@ def _sess_public(sess):
         "chapter": sess["chapter"], "loc": sess["loc"], "round": sess["round"],
         "theme": sess["theme"], "log": sess["log"][-30:], "opponent": sess.get("opponent"), "opponent_is_bot": sess.get("opponent_is_bot"),
         "rank_key": sess.get("rank_key"), "ban_count": sess.get("ban_count", 0),
-        "fighters": [{"char_id": f["char_id"], "name": f["name"], "hp": max(0, f["hp"]), "max_hp": f["max_hp"], "level": f["level"], "defending": f["defending"]} for f in sess["fighters"]],
-        "enemies": [{"idx": e["idx"], "name": e["name"], "mtype": e["mtype"], "hp": max(0, e["hp"]), "max_hp": e["max_hp"]} for e in sess["enemies"]],
+        "fighters": [
+            {"char_id": f["char_id"], "name": f["name"], "hp": max(0, f["hp"]), "max_hp": f["max_hp"],
+             "armor": max(0, round(f.get("def", 0))),
+             "max_armor": max(0, round(f.get("max_def", f.get("def", 0)))),
+             "level": f["level"], "defending": f["defending"]}
+            for f in sess["fighters"]
+        ],
+        "enemies": [
+            {"idx": e["idx"], "name": e["name"], "mtype": e["mtype"], "hp": max(0, e["hp"]), "max_hp": e["max_hp"],
+             "armor": max(0, round(e.get("def", 0))),
+             "max_armor": max(0, round(e.get("max_def", e.get("def", 0))))}
+            for e in sess["enemies"]
+        ],
         "over": sess["over"], "win": sess.get("win"),
     }
 
