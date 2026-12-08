@@ -24,8 +24,13 @@ if (tg) {
         if (typeof tg.contentSafeAreaInset.left === "number") l = tg.contentSafeAreaInset.left;
       }
     } catch (e) {}
-    // ландшафтный фулскрин: панели «✕ Закрыть» слева и «⋮» справа перекрывают чипы — фолбэк
-    if (window.innerWidth > window.innerHeight) { if (l < 90) l = 118; if (r < 90) r = 118; }
+    // Ландшафтный Telegram резервирует края под «Назад/Закрыть» и меню. Если WebApp не сообщает inset,
+    // подбираем запас по ширине: на компактном экране не съедаем всю строку, на широком оставляем 118px.
+    if (window.innerWidth > window.innerHeight) {
+      var sideInset = Math.min(118, Math.max(76, window.innerWidth * 0.15));
+      if (l < sideInset) l = sideInset;
+      if (r < sideInset) r = sideInset;
+    }
     rootStyle.setProperty("--tg-right", r + "px");
     rootStyle.setProperty("--tg-left", l + "px");
   }
@@ -639,13 +644,21 @@ function fighterPortraitMarkup(c) {
 }
 function fighterCollectionProgress(chars) {
   var catalog = (META && Array.isArray(META.characters)) ? META.characters : [];
-  var ownedKeys = {};
+  var rosterKeys = {}, ownedKeys = {};
+  catalog.forEach(function (c) { if (c && c.key) rosterKeys[c.key] = true; });
   chars.forEach(function (c) { if (c && c.key) ownedKeys[c.key] = true; });
-  var total = catalog.length;
+  var starterKey = (META && META.start_character) || "";
+  var keys = Object.keys(rosterKeys);
+  var total = keys.length;
   var collected = 0;
-  if (total) {
-    catalog.forEach(function (c) { if (c && c.key && ownedKeys[c.key]) collected++; });
-  } else {
+  keys.forEach(function (key) { if (ownedKeys[key]) collected++; });
+  // Стартовый боец — отдельная гарантированная позиция коллекции,
+  // даже если его тип также есть в общем каталоге.
+  if (starterKey) {
+    total++;
+    if (ownedKeys[starterKey]) collected++;
+  }
+  if (!total) {
     collected = Object.keys(ownedKeys).length || chars.length;
     total = collected;
   }
@@ -656,7 +669,7 @@ function renderChars() {
   var team = (STATE && STATE.team) || [];
   var collectionProgress = fighterCollectionProgress(chars);
   if (!chars.length) {
-    screen.innerHTML = '<div class="panel"><span class="fighter-eyebrow">СОБРАНО ' + collectionProgress.collected + ' / ' + collectionProgress.total + ' ВИДОВ</span><h3>🎭 Бойцы</h3><p class="muted">У тебя пока нет бойцов.</p></div>';
+    screen.innerHTML = '<div class="panel"><span class="fighter-eyebrow">СОБРАНО ' + collectionProgress.collected + ' / ' + collectionProgress.total + ' БОЙЦОВ</span><h3>🎭 Бойцы</h3><p class="muted">У тебя пока нет бойцов.</p></div>';
     return;
   }
   var selected = null;
@@ -682,7 +695,7 @@ function renderChars() {
         (inTeam ? '✓ В ОТРЯДЕ' : '+ В ОТРЯД') + '</button></article>';
   });
   screen.innerHTML = '<div class="fighter-hub">' +
-    '<section class="panel fighter-collection"><div class="fighter-collection-head"><div><span class="fighter-eyebrow">СОБРАНО ' + collectionProgress.collected + ' / ' + collectionProgress.total + ' ВИДОВ</span><h3>🎭 Бойцы <small>' + chars.length + '</small></h3></div>' +
+    '<section class="panel fighter-collection"><div class="fighter-collection-head"><div><span class="fighter-eyebrow">СОБРАНО ' + collectionProgress.collected + ' / ' + collectionProgress.total + ' БОЙЦОВ</span><h3>🎭 Бойцы <small>' + chars.length + '</small></h3></div>' +
       '<div class="fighter-team-count"><span>ОТРЯД</span><b>' + team.length + ' / ' + (STATE.team_size || 1) + '</b></div></div>' +
       '<div class="fighter-grid">' + cards + '</div></section>' +
     '<section class="panel fighter-detail-panel" id="fighter-detail-panel"><div class="fighter-detail-loading">Выбери бойца</div></section>' +

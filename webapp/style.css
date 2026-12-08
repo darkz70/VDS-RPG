@@ -664,3 +664,25 @@ img.ic { width: 1.4em; height: 1.4em; vertical-align: -0.3em; border-radius: 4px
   .fighter-detail-actions { grid-template-columns: 1fr 1fr; }
   .fighter-detail-actions .fighter-upgrade { grid-column: 1 / -1; }
 }
+
+/* Telegram overlays its native Back/Close controls above the webview. Reserve that
+   safe gutter and truncate long player names instead of allowing the chips to cover them. */
+#topbar { gap: clamp(4px, 1vw, 10px); }
+#topbar > .tb-side:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+#topbar > .tb-right { flex: 0 1 auto; min-width: 0; gap: clamp(3px, .8vw, 8px); }
+#tb-name {
+  display: block; flex: 0 1 auto; min-width: 0; max-width: clamp(64px, 22vw, 180px);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#tb-level { flex: 0 0 auto; }
+#tb-dark, #tb-egez { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#tb-dark .ic, #tb-egez .ic { flex: 0 0 auto; }
+@media (orientation: landscape) and (max-height: 500px) {
+  #topbar { gap: clamp(3px, .7vw, 7px); }
+  #topbar > .tb-side { gap: clamp(3px, .6vw, 6px); }
+  #tb-name { max-width: clamp(48px, 22vw, 160px); }
+  #tb-level { padding: 3px 6px; font-size: clamp(9px, 1.8vh, 11px); }
+  #topbar > .tb-right .tb-chip { padding: 3px 6px; font-size: clamp(8px, 1.7vh, 11px); }
+  #tb-dark { max-width: clamp(92px, 25vw, 178px); }
+  #tb-egez { max-width: clamp(60px, 14vw, 104px); }
+}

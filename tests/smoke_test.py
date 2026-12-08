@@ -181,6 +181,9 @@ rv = client.post("/api/gacha/open", json={"initData": init})
 check("API gaча (есть 300 Э Gez на старте)", rv.get_json()["ok"])
 rv = client.get("/health")
 check("health", rv.get_json()["ok"])
+rv = client.get("/api/meta")
+check("API meta сообщает ключ стартового бойца для счётчика коллекции",
+      rv.status_code == 200 and rv.get_json().get("start_character") == D.START_CHARACTER)
 rv = client.get("/app/")
 check("мини-апп отдаёт index.html", rv.status_code == 200 and b"telegram-web-app.js" in rv.data)
 rv = client.get("/app/img/battle/arena.jpg")
@@ -190,15 +193,19 @@ check("спрайт бойца отдаётся из статики", rv.status_
 rv = client.get("/app/app.js")
 check("в app.js есть requestFullscreen + lockOrientation",
       rv.status_code == 200 and b"requestFullscreen" in rv.data and b"lockOrientation" in rv.data)
+check("Telegram safe inset учитывает ширину экрана для имени игрока",
+      rv.status_code == 200 and b"sideInset" in rv.data and b"window.innerWidth * 0.15" in rv.data)
 check("экран бойцов содержит описание и прокачку",
       rv.status_code == 200 and b"fighter-description" in rv.data and b"fighter-upgrade" in rv.data)
-check("счётчик коллекции считает уникальные виды из каталога",
-      rv.status_code == 200 and b"fighterCollectionProgress" in rv.data and b"META.characters" in rv.data and b"\xd0\x92\xd0\x98\xd0\x94\xd0\x9e\xd0\x92" in rv.data)
+check("счётчик коллекции отдельно учитывает стартового бойца",
+      rv.status_code == 200 and b"fighterCollectionProgress" in rv.data and b"META.start_character" in rv.data and b"total++" in rv.data and b"collected++" in rv.data)
 check("кнопка админки доступна администратору в центре меню",
       rv.status_code == 200 and b"team-actions" in rv.data and b"admin-home" in rv.data and b"IS_ADMIN ?" in rv.data)
 rv = client.get("/app/style.css")
 check("в style.css есть landscape-медиазапрос", rv.status_code == 200 and b"orientation: landscape" in rv.data)
 check("стили коллекции и описания бойцов отдаются", rv.status_code == 200 and b"fighter-hub" in rv.data and b"fighter-description" in rv.data)
+check("ник не наезжает на верхние кнопки и валюты",
+      rv.status_code == 200 and b"#tb-name" in rv.data and b"text-overflow: ellipsis" in rv.data and b"#topbar > .tb-side:first-child" in rv.data)
 check("низкий мобильный экран использует компактный список без перекрытий",
       rv.status_code == 200 and b".team-actions" in rv.data and b"grid-auto-rows: minmax(57px, auto)" in rv.data and b".bsm .bottom .btn-play" in rv.data)
 
