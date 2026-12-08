@@ -569,3 +569,98 @@ img.ic { width: 1.4em; height: 1.4em; vertical-align: -0.3em; border-radius: 4px
   .fighter-gear-row { margin: 5px 0; }
   .fighter-detail-actions .btn { min-height: 34px; }
 }
+
+/* Быстрые действия в центре главного экрана: не заходят на нижнюю панель. */
+.team-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; }
+.team-actions .btn.small { min-width: 0; white-space: nowrap; }
+.team-actions .admin-home { border-color: #ffd76a; background: linear-gradient(180deg, #75442a, #542a49); color: #fff4d0; }
+
+/* На низком ландшафтном экране Telegram оставляем место для верхней панели,
+   а карточки бойцов переводим в компактный прокручиваемый список. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #screen { top: calc(clamp(56px, 13vh, 88px) + var(--tg-top, 0px)); bottom: 6px; padding-bottom: 0; }
+  .bsm {
+    height: 100%; min-height: 0;
+    grid-template-columns: clamp(56px, 11vw, 92px) minmax(0, 1fr) clamp(56px, 11vw, 92px);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: clamp(4px, .8vw, 8px);
+  }
+  .bsm .col { gap: clamp(3px, .7vh, 6px); }
+  .bsm .col .sq { min-height: 0; padding: 3px 2px; border-radius: 10px; }
+  .bsm .col .sq span { font-size: clamp(8px, 1.65vh, 10px); }
+  .bsm .center { gap: clamp(2px, .6vh, 5px); }
+  .bsm .center .team-actions { gap: clamp(3px, .6vw, 7px); padding: 0 2px; }
+  .bsm .center .team-actions .btn.small {
+    min-height: 25px; padding: clamp(3px, .8vh, 5px) clamp(5px, .9vw, 9px);
+    font-size: clamp(8px, 1.8vh, 11px); line-height: 1.1;
+  }
+  .bsm .bottom { gap: clamp(4px, .7vw, 7px); margin-top: 3px; }
+  .bsm .bottom .btn { min-height: 29px; padding: 4px; font-size: clamp(9px, 1.9vh, 12px); }
+  .bsm .bottom .btn-play { min-height: 29px; padding: 4px !important; font-size: clamp(11px, 2.4vh, 15px) !important; }
+
+  .fighter-hub {
+    height: 100%; min-height: 0; align-items: stretch;
+    grid-template-columns: minmax(138px, .72fr) minmax(0, 1.65fr);
+    gap: clamp(5px, .9vw, 10px);
+  }
+  .fighter-collection, .fighter-detail-panel { height: 100%; min-height: 0; max-height: none; margin-top: 0; }
+  .fighter-collection { padding: clamp(6px, 1.2vh, 10px); }
+  .fighter-collection-head { flex: 0 0 auto; gap: 5px; margin-bottom: 5px; }
+  .fighter-collection-head > div:first-child { min-width: 0; }
+  .fighter-eyebrow { font-size: clamp(7px, 1.55vh, 9px); letter-spacing: .07em; white-space: nowrap; }
+  .fighter-collection-head h3 { font-size: clamp(14px, 2.8vh, 20px); }
+  .fighter-collection-head h3 small { min-width: 18px; height: 18px; font-size: clamp(8px, 1.6vh, 11px); }
+  .fighter-grid {
+    flex: 1 1 auto; min-height: 0; grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(57px, auto); gap: 4px; padding: 1px 2px 3px;
+  }
+  .fighter-card {
+    display: grid; grid-template-columns: 30px minmax(0, 1fr) auto;
+    grid-template-rows: 12px 18px 18px; align-items: center;
+    gap: 1px 4px; padding: 4px 5px; border-radius: 9px;
+  }
+  .fighter-card-ribbon { grid-column: 1 / -1; grid-row: 1; min-height: 0; font-size: clamp(6px, 1.25vh, 8px); }
+  .fighter-card-art { grid-column: 1; grid-row: 2 / 4; width: 30px; height: 34px; }
+  .fighter-card-art .fighter-emoji { font-size: 24px; }
+  .fighter-card-name { grid-column: 2; grid-row: 2; text-align: left; font-size: clamp(8px, 1.55vh, 11px); }
+  .fighter-card-power { grid-column: 3; grid-row: 2; gap: 2px; font-size: clamp(7px, 1.4vh, 9px); }
+  .fighter-card-power b { min-width: 15px; height: 15px; border-width: 1px; font-size: 8px; }
+  .fighter-mini-progress { grid-column: 2; grid-row: 3; height: 3px; }
+  .fighter-card-team {
+    grid-column: 3; grid-row: 3; min-height: 16px; padding: 1px 4px;
+    font-size: clamp(6px, 1.2vh, 8px); white-space: nowrap;
+  }
+  .fighter-detail-panel { overflow-y: auto; overscroll-behavior: contain; padding: clamp(6px, 1vh, 9px); }
+  .fighter-detail-top { grid-template-columns: minmax(100px, .62fr) minmax(0, 1.38fr); gap: clamp(5px, .8vw, 9px); }
+  .fighter-portrait { min-height: 116px; max-height: 160px; }
+  .fighter-portrait .fighter-emoji { font-size: clamp(56px, 12vh, 90px); }
+  .fighter-summary { gap: clamp(2px, .5vh, 4px); }
+  .fighter-summary h2 { font-size: clamp(16px, 3.2vh, 23px); }
+  .fighter-detail-ribbon { font-size: clamp(7px, 1.45vh, 10px); }
+  .fighter-detail .bs-power { margin-top: 1px; padding: 3px 5px; }
+  .fighter-detail .bs-lvl { width: 28px; height: 28px; font-size: 13px; }
+  .fighter-detail .bs-seg { height: 5px; }
+  .fighter-stats { gap: 4px; margin-top: 5px; }
+  .fighter-stats .bs-stat { padding: 2px 4px; }
+  .fighter-stats .bs-stat i { width: 23px; height: 23px; font-size: 11px; }
+  .fighter-stats .bs-stat-b b { font-size: 7.5px; }
+  .fighter-stats .bs-stat-b span { font-size: 12px; }
+  .fighter-description { min-height: 50px; margin-top: 5px; padding: 5px 7px; }
+  .fighter-description p { min-height: 0; font-size: clamp(8px, 1.5vh, 10px); line-height: 1.25; }
+  .fighter-gear-row { margin: 5px 0; }
+  .fighter-gear-row .bs-chip { min-width: 33px; padding: 2px 5px; }
+  .fighter-gear-row .bs-chip i { font-size: 13px; }
+  .fighter-detail-actions { gap: 4px; }
+  .fighter-detail-actions .btn { min-height: 32px; padding: 4px 5px; font-size: clamp(8px, 1.4vh, 10px); }
+  .fighter-detail-actions .fighter-upgrade { font-size: clamp(9px, 1.8vh, 13px) !important; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 540px) {
+  .fighter-hub { grid-template-columns: minmax(118px, .7fr) minmax(0, 1.45fr); }
+  .fighter-card { grid-template-columns: 25px minmax(0, 1fr) auto; grid-template-rows: 11px 17px 17px; padding: 3px; }
+  .fighter-card-art { width: 25px; height: 31px; }
+  .fighter-card-art .fighter-emoji { font-size: 20px; }
+  .fighter-detail-top { grid-template-columns: minmax(72px, .56fr) minmax(0, 1.44fr); }
+  .fighter-portrait { min-height: 94px; max-height: 130px; }
+  .fighter-detail-actions { grid-template-columns: 1fr 1fr; }
+  .fighter-detail-actions .fighter-upgrade { grid-column: 1 / -1; }
+}
