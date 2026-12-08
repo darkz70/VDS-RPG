@@ -52,6 +52,8 @@ var BATTLE = null;    // сессия боя
 var BATTLE_TARGET = 0;
 var STANCE = {};      // char_id -> "attack"|"defend"
 var BATTLE_BUSY = false; // блокируем двойное отправление хода
+var CHAR_SELECTED_ID = null;
+var CHAR_DETAIL_TOKEN = 0;
 
 function charFaceFor(c) {
   if (!c) return "🦸";
@@ -624,69 +626,134 @@ async function battleTurn() {
 }
 
 /* ── Персонажи ── */
-function renderChars() {
-  var chars = STATE.characters || [];
-  var team = STATE.team || [];
-  var cards = chars.map(function (c) {
-    var inte = team.indexOf(c.id) >= 0;
-    var st = c.stats || {};
-    return '<div class="card ch-card" style="cursor:pointer" onclick="charDetail(\'' + c.id + '\')"><div class="face">' + (c.face || "🦸") + '</div><h4>' + esc(c.name) + (inte ? '<span class="tag inteam">в отряде</span>' : "") + '</h4>' +
-      '<div class="row"><span>⭐ ур. ' + c.level + '</span><span>' + esc((c.affinities || []).join(", ") || "") + '</span></div>' +
-      '<div class="row"><span>❤️ ' + st.hp + '</span><span>⚔️ ' + st.str + ' · 🛡 ' + st.def + '</span></div>' +
-      '<div class="row"><span>💨 ' + st.agi + ' · 🔮 ' + st.will + '</span></div>' +
-      '<div class="ch-actions">' +
-      '<button class="btn" onclick="toggleTeam(\'' + c.id + '\')">' + (inte ? "Убрать" : "В отряд") + '</button>' +
-      '<button class="btn" onclick="charGear(\'' + c.id + '\')">🎒 Экипировка</button></div></div>';
-  }).join("");
-  screen.innerHTML = '<div class="panel"><h3>🎭 Персонажи · отряд ' + team.length + '/' + (STATE.team_size || 1) + '</h3><div class="ch-grid">' + cards + '</div></div>';
+function fighterRarity(c) {
+  return Math.max(1, Math.min(7, Number(c && c.rarity) || 1));
 }
-async function charDetail(cid) {
+function fighterPortraitMarkup(c) {
+  if (c && c.key === "death_whisper") {
+    return '<img class="fighter-sprite" src="/app/img/battle/fighter.png?v=20261207a" alt="' + esc(c.name || "Боец") + '">';
+  }
+  return '<span class="fighter-emoji">' + esc(charFaceFor(c)) + '</span>';
+}
+function renderChars() {
+  var chars = (STATE && STATE.characters) || [];
+  var team = (STATE && STATE.team) || [];
+  if (!chars.length) {
+    screen.innerHTML = '<div class="panel"><h3>🎭 Бойцы</h3><p class="muted">У тебя пока нет бойцов.</p></div>';
+    return;
+  }
+  var selected = null;
+  chars.forEach(function (c) { if (c.id === CHAR_SELECTED_ID) selected = c; });
+  if (!selected) {
+    chars.forEach(function (c) { if (!selected && team.indexOf(c.id) >= 0) selected = c; });
+    if (!selected) selected = chars[0];
+    CHAR_SELECTED_ID = selected.id;
+  }
+  var cards = "";
+  chars.forEach(function (c) {
+    var inTeam = team.indexOf(c.id) >= 0;
+    var isSelected = c.id === CHAR_SELECTED_ID;
+    var rarity = fighterRarity(c);
+    var lvl = Math.max(1, Math.min(20, Number(c.level) || 1));
+    cards += '<article class="fighter-card rarity-' + rarity + (isSelected ? ' selected' : '') + '" onclick="charDetail(&quot;' + esc(c.id) + '&quot;)">' +
+      '<div class="fighter-card-ribbon"><span>РЕДКОСТЬ ' + rarity + '</span>' + (inTeam ? '<b>✓ ОТРЯД</b>' : '') + '</div>' +
+      '<div class="fighter-card-art">' + fighterPortraitMarkup(c) + '</div>' +
+      '<div class="fighter-card-name">' + esc(c.name) + '</div>' +
+      '<div class="fighter-card-power"><span>СИЛА</span><b>' + lvl + '</b></div>' +
+      '<div class="fighter-mini-progress"><i style="width:' + Math.round(lvl * 5) + '%"></i></div>' +
+      '<button type="button" class="fighter-card-team' + (inTeam ? ' in-team' : '') + '" onclick="toggleTeamCard(event,&quot;' + esc(c.id) + '&quot;)">' +
+        (inTeam ? '✓ В ОТРЯДЕ' : '+ В ОТРЯД') + '</button></article>';
+  });
+  screen.innerHTML = '<div class="fighter-hub">' +
+    '<section class="panel fighter-collection"><div class="fighter-collection-head"><div><span class="fighter-eyebrow">КОЛЛЕКЦИЯ</span><h3>🎭 Бойцы <small>' + chars.length + '</small></h3></div>' +
+      '<div class="fighter-team-count"><span>ОТРЯД</span><b>' + team.length + ' / ' + (STATE.team_size || 1) + '</b></div></div>' +
+      '<div class="fighter-grid">' + cards + '</div></section>' +
+    '<section class="panel fighter-detail-panel" id="fighter-detail-panel"><div class="fighter-detail-loading">Выбери бойца</div></section>' +
+    '</div>';
+  renderCharacterDetail(CHAR_SELECTED_ID);
+}
+function charDetail(cid) {
+  CHAR_SELECTED_ID = String(cid || "");
+  TAB = "chars";
+  render();
+}
+function toggleTeamCard(ev, cid) {
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  toggleTeam(cid);
+}
+async function renderCharacterDetail(cid) {
   var c = null;
   (STATE.characters || []).forEach(function (x) { if (x.id === cid) c = x; });
-  if (!c) return;
-  var st = c.stats || {};
-  var cost = 0, evo = false;
-  var r = await api("/api/character/upgrade_cost", { char_id: cid });
-  if (r.ok) { cost = r.cost; evo = !!r.evo; }
-  // снаряжение как значки «2/2» в БС
+  var view = $("#fighter-detail-panel");
+  if (!c || !view) return;
+  var token = ++CHAR_DETAIL_TOKEN;
+  view.innerHTML = '<div class="fighter-detail-loading">⏳ Загружаем бойца…</div>';
+  var costResult = await api("/api/character/upgrade_cost", { char_id: cid });
+  if (token !== CHAR_DETAIL_TOKEN || CHAR_SELECTED_ID !== cid) return;
+  view = $("#fighter-detail-panel");
+  if (!view) return;
+  var cost = costResult.ok ? Number(costResult.cost || 0) : 0;
+  var costText = costResult.ok ? fmt(cost) : "—";
+  var atMaxLevel = Number(c.level || 1) >= 20;
+  var atMaxEvo = Number(c.evo || 0) >= 5;
+  var canEvolve = atMaxLevel && !atMaxEvo;
+  var team = (STATE.team || []);
+  var inTeam = team.indexOf(c.id) >= 0;
   var gear = c.gear || {}, wornG = 0;
-  ["weapon","armor","gloves","amulet","off_weapon","off_armor"].forEach(function (sl) { if (gear[sl]) wornG++; });
-  var arts = 0, artsT = (c.artifacts || []).length;
-  (c.artifacts || []).forEach(function (x) { if (x) arts++; });
-  var bons = 0, bonsT = (c.bonus || []).length;
-  (c.bonus || []).forEach(function (x) { if (x) bons++; });
-  var evoN = c.evo || 0;
-  // шкала СИЛЫ: 10 сегментов на 20 уровней
+  ["weapon","armor","gloves","amulet","off_weapon","off_armor"].forEach(function (slot) { if (gear[slot]) wornG++; });
+  var artifacts = c.artifacts || [], artifactCount = 0;
+  artifacts.forEach(function (item) { if (item) artifactCount++; });
+  var bonus = c.bonus || [], bonusCount = 0;
+  bonus.forEach(function (item) { if (item) bonusCount++; });
   var segs = "";
   for (var i = 1; i <= 10; i++) {
-    var cls = c.level >= i * 2 ? " full" : (c.level === i * 2 - 1 ? " half" : "");
+    var level = Number(c.level || 1);
+    var cls = level >= i * 2 ? " full" : (level === i * 2 - 1 ? " half" : "");
     segs += '<span class="bs-seg' + cls + '"></span>';
   }
-  var html = '<div class="bs-detail">' +
-    '<div class="bs-gears">' +
+  var st = c.stats || {};
+  var statData = [
+    { cls: "hp", icon: "❤️", label: "ЗДОРОВЬЕ", value: st.hp },
+    { cls: "atk", icon: "⚔️", label: "СИЛА", value: st.str },
+    { cls: "def", icon: "🛡️", label: "ЗАЩИТА", value: st.def },
+    { cls: "agi", icon: "💨", label: "ЛОВКОСТЬ", value: st.agi },
+    { cls: "wil", icon: "🔮", label: "ВОЛЯ", value: st.will }
+  ];
+  var statsHtml = "";
+  statData.forEach(function (stat) {
+    statsHtml += '<div class="bs-stat ' + stat.cls + '"><i>' + stat.icon + '</i><div class="bs-stat-b"><b>' + stat.label + '</b><span>' + fmt(stat.value || 0) + '</span></div></div>';
+  });
+  var affinityHtml = "";
+  (c.affinities || []).forEach(function (aff) { affinityHtml += '<span class="fighter-affinity">' + esc(aff) + '</span>'; });
+  var description = c.desc || "Описание бойца появится здесь.";
+  var rarity = fighterRarity(c);
+  var primaryAction = "";
+  if (atMaxEvo) {
+    primaryAction = '<div class="fighter-max-evo">🌟 МАКСИМАЛЬНАЯ ЭВОЛЮЦИЯ</div>';
+  } else if (canEvolve) {
+    primaryAction = '<button class="btn btn-play fighter-upgrade" onclick="evolveChar(&quot;' + esc(c.id) + '&quot;)">🌟 ЭВОЛЮЦИЯ <small>' + costText + ' ТЬМЫ</small></button>';
+  } else {
+    primaryAction = '<button class="btn btn-play fighter-upgrade" onclick="upgradeChar(&quot;' + esc(c.id) + '&quot;)">⬆ УЛУЧШИТЬ <small>' + costText + ' ТЬМЫ</small></button>';
+  }
+  view.innerHTML = '<div class="fighter-detail rarity-' + rarity + '">' +
+    '<div class="fighter-detail-top"><div class="fighter-portrait">' + fighterPortraitMarkup(c) + '</div>' +
+      '<div class="fighter-summary"><div class="fighter-detail-ribbon"><span>РЕДКОСТЬ ' + rarity + '</span>' + (inTeam ? '<b>✓ В ОТРЯДЕ</b>' : '') + '</div>' +
+        '<h2>' + esc(c.name) + '</h2><div class="fighter-affinities">' + affinityHtml + '</div>' +
+        '<div class="bs-power"><span class="bs-lvl">' + Number(c.level || 1) + '</span><div class="bs-pbody"><div class="bs-prow"><b>СИЛА</b><span>' + (atMaxLevel ? 'МАКС. УРОВЕНЬ' : 'ур. ' + Number(c.level || 1) + ' / 20') + '</span></div><div class="bs-bar">' + segs + '</div></div></div>' +
+        '<div class="fighter-type">' + (c.dmg_type === 'mag' ? '🔮 МАГИЧЕСКИЙ БОЕЦ' : '⚔️ ФИЗИЧЕСКИЙ БОЕЦ') + ' · ЭВОЛЮЦИЯ ' + Number(c.evo || 0) + '/5</div>' +
+      '</div></div>' +
+    '<div class="fighter-stats">' + statsHtml + '</div>' +
+    '<section class="fighter-description"><div class="fighter-description-title"><b>ОПИСАНИЕ БОЙЦА</b><span>' + esc((c.affinities || []).join(' · ')) + '</span></div><p>' + esc(description) + '</p></section>' +
+    '<div class="bs-gears fighter-gear-row">' +
       '<div class="bs-chip g1"><i>🎒</i><b>' + wornG + '/6</b></div>' +
-      '<div class="bs-chip g2"><i>🧿</i><b>' + arts + '/' + Math.max(artsT, 1) + '</b></div>' +
-      '<div class="bs-chip g3"><i>✨</i><b>' + bons + '/' + Math.max(bonsT, 1) + '</b></div>' +
-      '<div class="bs-chip g4"><i>🌟</i><b>' + evoN + '/5</b></div>' +
+      '<div class="bs-chip g2"><i>🧿</i><b>' + artifactCount + '/' + Math.max(artifacts.length, 1) + '</b></div>' +
+      '<div class="bs-chip g3"><i>✨</i><b>' + bonusCount + '/' + Math.max(bonus.length, 1) + '</b></div>' +
+      '<div class="bs-chip g4"><i>🌟</i><b>' + Number(c.evo || 0) + '/5</b></div>' +
     '</div>' +
-    '<div class="bs-hero rar' + c.rarity + '"><span>' + (c.face || "🦸") + '</span></div>' +
-    '<h3 style="text-align:center;margin:2px 0 8px">' + esc(c.name) + '</h3>' +
-    '<div class="bs-power"><span class="bs-lvl">' + c.level + '</span><div class="bs-pbody">' +
-      '<div class="bs-prow"><b>СИЛА</b><span>' + (evo ? "МАКС 20" : "ур. " + c.level + " / 20") + '</span></div>' +
-      '<div class="bs-bar">' + segs + '</div></div></div>' +
-    '<div class="bs-stat hp"><i>❤️</i><div class="bs-stat-b"><b>ЗДОРОВЬЕ</b><span>' + st.hp + '</span></div></div>' +
-    '<div class="bs-stat atk"><i>⚔️</i><div class="bs-stat-b"><b>АТАКА</b><span>' + st.str + '</span></div></div>' +
-    '<div class="bs-stat def"><i>🛡️</i><div class="bs-stat-b"><b>ЗАЩИТА</b><span>' + st.def + '</span></div></div>' +
-    '<div class="bs-stat agi"><i>💨</i><div class="bs-stat-b"><b>ЛОВКОСТЬ</b><span>' + st.agi + '</span></div></div>' +
-    '<div class="bs-stat wil"><i>🔮</i><div class="bs-stat-b"><b>ВОЛЯ</b><span>' + st.will + '</span></div></div>' +
-    (evo ? '<div class="bs-max">МАКС. УРОВЕНЬ!</div>' : "") +
-    '<p class="muted" style="margin:8px 0">' + esc(c.desc || "") + ' · ' + esc((c.affinities || []).join(", ")) + '</p>' +
-    (evo
-      ? '<button class="btn btn-play" onclick="evolveChar(\'' + cid + '\')">🌟 Эволюция (' + cost + ' Тьмы)</button>'
-      : '<button class="btn btn-play" onclick="upgradeChar(\'' + cid + '\')">⬆ Прокачать (' + cost + ' Тьмы)</button>') +
-    '<button class="btn" style="margin-top:6px" onclick="charGear(\'' + cid + '\')">🎒 Экипировка</button>' +
-    '</div>';
-  openModal(html);
+    '<div class="fighter-detail-actions">' + primaryAction +
+      '<button class="btn fighter-team-action' + (inTeam ? ' in-team' : '') + '" onclick="toggleTeam(&quot;' + esc(c.id) + '&quot;)">' + (inTeam ? '✓ УБРАТЬ ИЗ ОТРЯДА' : '+ В ОТРЯД') + '</button>' +
+      '<button class="btn fighter-gear-action" onclick="charGear(&quot;' + esc(c.id) + '&quot;)">🎒 СНАРЯЖЕНИЕ</button>' +
+    '</div></div>';
 }
 async function upgradeChar(cid) {
   var r = await api("/api/character/upgrade", { char_id: cid });
@@ -1120,8 +1187,9 @@ function render() {
   else if (TAB === "admin") renderAdmin();
 }
 function refresh() {
-  api("/api/state").then(function (r) {
+  return api("/api/state").then(function (r) {
     if (r.ok) { STATE = r.state; renderChip(); render(); }
+    return r;
   });
 }
 
