@@ -192,9 +192,15 @@ check("в app.js есть requestFullscreen + lockOrientation",
       rv.status_code == 200 and b"requestFullscreen" in rv.data and b"lockOrientation" in rv.data)
 check("экран бойцов содержит описание и прокачку",
       rv.status_code == 200 and b"fighter-description" in rv.data and b"fighter-upgrade" in rv.data)
+check("счётчик коллекции считает уникальные виды из каталога",
+      rv.status_code == 200 and b"fighterCollectionProgress" in rv.data and b"META.characters" in rv.data and b"\xd0\x92\xd0\x98\xd0\x94\xd0\x9e\xd0\x92" in rv.data)
+check("кнопка админки доступна администратору в центре меню",
+      rv.status_code == 200 and b"team-actions" in rv.data and b"admin-home" in rv.data and b"IS_ADMIN ?" in rv.data)
 rv = client.get("/app/style.css")
 check("в style.css есть landscape-медиазапрос", rv.status_code == 200 and b"orientation: landscape" in rv.data)
 check("стили коллекции и описания бойцов отдаются", rv.status_code == 200 and b"fighter-hub" in rv.data and b"fighter-description" in rv.data)
+check("низкий мобильный экран использует компактный список без перекрытий",
+      rv.status_code == 200 and b".team-actions" in rv.data and b"grid-auto-rows: minmax(57px, auto)" in rv.data and b".bsm .bottom .btn-play" in rv.data)
 
 # --- админ-панель ---
 admin_init = "tg_id=5992994003&first_name=Admin"

@@ -156,15 +156,17 @@ async function renderMap() {
           '<div class="hero-face">' + esc(charFaceFor(hero)) + '</div>' +
           '<div class="hero-name">' + esc(hero ? hero.name : STATE.name) + '</div>' +
           '<div class="team-info">👥 Отряд ' + team.length + '/' + (STATE.team_size || 1) + ' · ⭐ ур. ' + (STATE.level || 1) + '</div>' +
-          '<button class="btn small" onclick="TAB=\'chars\';render()">⚙️ Управление отрядом</button>' +
-          '<button class="btn small" onclick="TAB=\'chars\';render()">🎯 Выбрать отряд</button>' +
-          '<button class="btn small" onclick="randomTeam()">🎲 Случайный отряд</button>' +
+          '<div class="team-actions">' +
+            '<button class="btn small" onclick="TAB=\'chars\';render()">⚙️ Управление</button>' +
+            '<button class="btn small" onclick="TAB=\'chars\';render()">🎯 Выбрать отряд</button>' +
+            '<button class="btn small" onclick="randomTeam()">🎲 Случайный отряд</button>' +
+            (IS_ADMIN ? '<button class="btn small admin-home" onclick="goAdmin()">🛠 Админка</button>' : '') +
+          '</div>' +
         '</div>' +
         '<div class="col">' +
           '<button class="sq" onclick="TAB=\'profile\';render()">👤<span>Профиль</span></button>' +
           '<button class="sq" disabled>📰<span>Новости</span></button>' +
           '<button class="sq" disabled>👥<span>Друзья</span></button>' +
-                    (IS_ADMIN ? '<button class="sq" onclick="TAB=\'admin\';render()">🛠<span>Админка</span></button>' : '') +
         '</div>' +
         '<div class="bottom">' +
           '<button class="btn small on" onclick="modeSelect()">🎮 Режим</button>' +
@@ -635,11 +637,26 @@ function fighterPortraitMarkup(c) {
   }
   return '<span class="fighter-emoji">' + esc(charFaceFor(c)) + '</span>';
 }
+function fighterCollectionProgress(chars) {
+  var catalog = (META && Array.isArray(META.characters)) ? META.characters : [];
+  var ownedKeys = {};
+  chars.forEach(function (c) { if (c && c.key) ownedKeys[c.key] = true; });
+  var total = catalog.length;
+  var collected = 0;
+  if (total) {
+    catalog.forEach(function (c) { if (c && c.key && ownedKeys[c.key]) collected++; });
+  } else {
+    collected = Object.keys(ownedKeys).length || chars.length;
+    total = collected;
+  }
+  return { collected: collected, total: total };
+}
 function renderChars() {
   var chars = (STATE && STATE.characters) || [];
   var team = (STATE && STATE.team) || [];
+  var collectionProgress = fighterCollectionProgress(chars);
   if (!chars.length) {
-    screen.innerHTML = '<div class="panel"><h3>🎭 Бойцы</h3><p class="muted">У тебя пока нет бойцов.</p></div>';
+    screen.innerHTML = '<div class="panel"><span class="fighter-eyebrow">СОБРАНО ' + collectionProgress.collected + ' / ' + collectionProgress.total + ' ВИДОВ</span><h3>🎭 Бойцы</h3><p class="muted">У тебя пока нет бойцов.</p></div>';
     return;
   }
   var selected = null;
@@ -665,7 +682,7 @@ function renderChars() {
         (inTeam ? '✓ В ОТРЯДЕ' : '+ В ОТРЯД') + '</button></article>';
   });
   screen.innerHTML = '<div class="fighter-hub">' +
-    '<section class="panel fighter-collection"><div class="fighter-collection-head"><div><span class="fighter-eyebrow">КОЛЛЕКЦИЯ</span><h3>🎭 Бойцы <small>' + chars.length + '</small></h3></div>' +
+    '<section class="panel fighter-collection"><div class="fighter-collection-head"><div><span class="fighter-eyebrow">СОБРАНО ' + collectionProgress.collected + ' / ' + collectionProgress.total + ' ВИДОВ</span><h3>🎭 Бойцы <small>' + chars.length + '</small></h3></div>' +
       '<div class="fighter-team-count"><span>ОТРЯД</span><b>' + team.length + ' / ' + (STATE.team_size || 1) + '</b></div></div>' +
       '<div class="fighter-grid">' + cards + '</div></section>' +
     '<section class="panel fighter-detail-panel" id="fighter-detail-panel"><div class="fighter-detail-loading">Выбери бойца</div></section>' +
