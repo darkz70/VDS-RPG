@@ -686,3 +686,9 @@ img.ic { width: 1.4em; height: 1.4em; vertical-align: -0.3em; border-radius: 4px
   #tb-dark { max-width: clamp(92px, 25vw, 178px); }
   #tb-egez { max-width: clamp(60px, 14vw, 104px); }
 }
+
+/* Индивидуальные лица выбранных бойцов в боевой расстановке. */
+.battle-hero-face { line-height: 1; }
+.battle-units.n1 .battle-hero-face { font-size: clamp(72px, 20vh, 160px); }
+.battle-units.n2 .battle-hero-face { font-size: clamp(58px, 15vh, 112px); }
+.battle-units.n3 .battle-hero-face, .battle-units.n-more .battle-hero-face { font-size: clamp(42px, 11vh, 86px); }
