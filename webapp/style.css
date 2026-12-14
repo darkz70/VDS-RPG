@@ -686,3 +686,9 @@ img.ic { width: 1.4em; height: 1.4em; vertical-align: -0.3em; border-radius: 4px
   #tb-dark { max-width: clamp(92px, 25vw, 178px); }
   #tb-egez { max-width: clamp(60px, 14vw, 104px); }
 }
+
+/* Во время боя арена занимает всё доступное место между заголовком и панелью хода,
+   чтобы нижние ряды противников не обрезались и под боем не оставалась пустая полоса. */
+.battle-screen { height: 100%; min-height: 0; }
+.battle-heading, .battle-footer { flex: 0 0 auto; }
+.battle-stage { flex: 1 1 0%; height: auto; min-height: clamp(230px, 34vh, 320px); }

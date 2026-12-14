@@ -210,6 +210,8 @@ check("ник не наезжает на верхние кнопки и валю
       rv.status_code == 200 and b"#tb-name" in rv.data and b"text-overflow: ellipsis" in rv.data and b"#topbar > .tb-side:first-child" in rv.data)
 check("низкий мобильный экран использует компактный список без перекрытий",
       rv.status_code == 200 and b".team-actions" in rv.data and b"grid-auto-rows: minmax(57px, auto)" in rv.data and b".bsm .bottom .btn-play" in rv.data)
+check("боевая арена растягивается по высоте и показывает всю волну",
+      rv.status_code == 200 and b".battle-screen { height: 100%; min-height: 0; }" in rv.data and b".battle-stage { flex: 1 1 0%; height: auto;" in rv.data)
 
 # --- админ-панель ---
 admin_init = "tg_id=5992994003&first_name=Admin"
