@@ -51,7 +51,7 @@ var META = null;      // константы
 var IS_ADMIN = false; // админ-флаг
 var MAINT = false;
 var MODE = "campaign";    // техперерыв
-var TAB = "menu";     // текущий экран: menu|map|chars|shop|brew|profile|admin|battle
+var TAB = "menu";     // текущий экран: menu|map|rifts|chars|shop|brew|profile|admin|battle
 var MAP_CHAPTER = 1;  // выбранная глава на карте
 var BATTLE = null;    // сессия боя
 var BATTLE_TARGET = 0;
@@ -216,11 +216,11 @@ function modeSelect() {
   openModal('<h3>🎮 Выбор режима</h3>' +
     '<button class="btn btn-play" style="margin:4px 0" onclick="MODE=\'campaign\';closeModal();toast(\'Режим: Кампания\')">🗺 Кампания</button>' +
     '<button class="btn btn-play" style="margin:4px 0" onclick="MODE=\'ranked\';closeModal();TAB=\'ranked\';render()">🏆 Ранкед</button>' +
-    '<button class="btn btn-play" style="margin:4px 0" onclick="MODE=\'rifts\';closeModal();renderRifts()">🌀 Разломы</button>');
+    '<button class="btn btn-play" style="margin:4px 0" onclick="MODE=\'rifts\';TAB=\'rifts\';closeModal();render()">🌀 Разломы</button>');
 }
 async function startPlay() {
   if (MODE === "ranked") { TAB = "ranked"; render(); return; }
-  if (MODE === "rifts") { renderRifts(); return; }
+  if (MODE === "rifts") { TAB = "rifts"; render(); return; }
   TAB = "map"; render();
 }
 
@@ -446,6 +446,8 @@ function draftGo() {
 }
 
 async function renderRifts() {
+  TAB = "rifts";
+  setTgBack();
   var r = await api("/api/rifts/status", {});
   if (!r.ok) { toast(r.error); return; }
   var rf = r.rifts || { closed: 0 };
@@ -1208,6 +1210,7 @@ function render() {
   if (!STATE.registered) { showRegister(); return; }
   if (TAB === "menu") renderMap();
   else if (TAB === "map") renderMapGrid();
+  else if (TAB === "rifts") renderRifts();
   else if (TAB === "battle") renderBattle();
   else if (TAB === "ranked") renderRanked();
   else if (TAB === "chars") renderChars();

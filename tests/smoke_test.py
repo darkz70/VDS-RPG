@@ -197,6 +197,8 @@ check("Telegram safe inset учитывает ширину экрана для �
       rv.status_code == 200 and b"sideInset" in rv.data and b"window.innerWidth * 0.15" in rv.data)
 check("экран бойцов содержит описание и прокачку",
       rv.status_code == 200 and b"fighter-description" in rv.data and b"fighter-upgrade" in rv.data)
+check("разломы открываются отдельной вкладкой и показывают кнопку назад",
+      rv.status_code == 200 and b'else if (TAB === "rifts") renderRifts();' in rv.data and b'TAB = "rifts";' in rv.data and b"setTgBack();" in rv.data)
 check("счётчик коллекции отдельно учитывает стартового бойца",
       rv.status_code == 200 and b"fighterCollectionProgress" in rv.data and b"META.start_character" in rv.data and b"total++" in rv.data and b"collected++" in rv.data)
 check("кнопка админки доступна администратору в центре меню",
