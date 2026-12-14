@@ -494,8 +494,22 @@ function battleMeter(type, label, value, max) {
 }
 function battleUnitArt(u, playerSide) {
   var src = '/app/img/battle/fighter.png?v=20261207a';
-  if (playerSide || u.mtype === "rank") {
-    return '<img class="battle-sprite-img' + (playerSide ? ' ally' : ' rival') + '" src="' + src + '" alt="">';
+  if (playerSide) {
+    var character = null;
+    ((STATE && STATE.characters) || []).forEach(function (c) {
+      if (c.id === u.char_id) character = c;
+    });
+    if (character) {
+      if (character.key === "death_whisper") {
+        return '<img class="battle-sprite-img ally" src="' + src + '" alt="' + esc(character.name || "Боец") + '">';
+      }
+      return '<span class="battle-monster battle-hero-face" role="img" aria-label="' + esc(character.name || "Боец") + '">' +
+        esc(charFaceFor(character)) + '</span>';
+    }
+    return '<img class="battle-sprite-img ally" src="' + src + '" alt="">';
+  }
+  if (u.mtype === "rank") {
+    return '<img class="battle-sprite-img rival" src="' + src + '" alt="">';
   }
   var faces = { weak: "🦇", medium: "👾", strong: "👹", boss: "🐉" };
   return '<span class="battle-monster">' + (faces[u.mtype] || "👾") + '</span>';

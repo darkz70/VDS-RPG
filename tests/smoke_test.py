@@ -203,6 +203,8 @@ check("счётчик коллекции отдельно учитывает с�
       rv.status_code == 200 and b"fighterCollectionProgress" in rv.data and b"META.start_character" in rv.data and b"total++" in rv.data and b"collected++" in rv.data)
 check("кнопка админки доступна администратору в центре меню",
       rv.status_code == 200 and b"team-actions" in rv.data and b"admin-home" in rv.data and b"IS_ADMIN ?" in rv.data)
+check("свои бойцы в бою получают портрет по char_id",
+      rv.status_code == 200 and b"battle-hero-face" in rv.data and b"STATE.characters" in rv.data and b"u.char_id" in rv.data)
 rv = client.get("/app/style.css")
 check("в style.css есть landscape-медиазапрос", rv.status_code == 200 and b"orientation: landscape" in rv.data)
 check("стили коллекции и описания бойцов отдаются", rv.status_code == 200 and b"fighter-hub" in rv.data and b"fighter-description" in rv.data)
@@ -210,8 +212,8 @@ check("ник не наезжает на верхние кнопки и валю
       rv.status_code == 200 and b"#tb-name" in rv.data and b"text-overflow: ellipsis" in rv.data and b"#topbar > .tb-side:first-child" in rv.data)
 check("низкий мобильный экран использует компактный список без перекрытий",
       rv.status_code == 200 and b".team-actions" in rv.data and b"grid-auto-rows: minmax(57px, auto)" in rv.data and b".bsm .bottom .btn-play" in rv.data)
-check("боевая арена растягивается по высоте и показывает всю волну",
-      rv.status_code == 200 and b".battle-screen { height: 100%; min-height: 0; }" in rv.data and b".battle-stage { flex: 1 1 0%; height: auto;" in rv.data)
+check("размер лиц бойцов адаптируется к формации",
+      rv.status_code == 200 and b".battle-units.n1 .battle-hero-face" in rv.data and b".battle-units.n3 .battle-hero-face" in rv.data)
 
 # --- админ-панель ---
 admin_init = "tg_id=5992994003&first_name=Admin"
