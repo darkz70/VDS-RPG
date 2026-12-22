@@ -687,6 +687,142 @@ img.ic { width: 1.4em; height: 1.4em; vertical-align: -0.3em; border-radius: 4px
   #tb-egez { max-width: clamp(60px, 14vw, 104px); }
 }
 
+/* Мастерская: алхимия, ингредиенты и склад снаряжения. */
+.workshop-panel { border-color: rgba(124,191,255,.42); background: linear-gradient(160deg, rgba(25,39,69,.97), rgba(14,21,42,.97)); }
+.workshop-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.workshop-heading h3 { margin-bottom: 4px; }
+.workshop-heading p { font-size: 11px; }
+.workshop-tabs { display: flex; gap: 8px; margin: 8px 0 12px; }
+.workshop-tab { flex: 1 1 0; min-height: 40px; }
+.workshop-tab.on { border-color: #ffe36c; background: linear-gradient(180deg, #8058b8, #4e317f); box-shadow: 0 0 0 2px rgba(255,227,108,.15); }
+.workshop-section { display: grid; gap: 11px; }
+.workshop-block { min-width: 0; padding: 12px; border: 1px solid rgba(144,190,245,.3); border-radius: 13px; background: rgba(8,17,35,.56); }
+.workshop-block-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.workshop-block-head h4 { font-size: 15px; }
+.workshop-block-head p { font-size: 10px; }
+.workshop-material-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 7px; }
+.workshop-material { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid rgba(114,173,226,.3); border-radius: 9px; background: rgba(22,40,67,.8); }
+.workshop-material-icon { font-size: 19px; }
+.workshop-material-name { flex: 1; min-width: 0; color: #e4efff; font-weight: 700; }
+.workshop-material b { color: #ffe184; white-space: nowrap; }
+.workshop-potion-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 8px; }
+.workshop-potion { min-width: 0; display: flex; flex-direction: column; gap: 7px; padding: 11px; border: 1px solid rgba(144,190,245,.3); border-radius: 12px; background: linear-gradient(160deg, rgba(30,52,83,.88), rgba(13,24,45,.94)); }
+.workshop-potion-head, .workshop-brew-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.workshop-potion-head h4, .workshop-item-head h4 { font-size: 14px; }
+.workshop-potion-rarity, .workshop-item-head span { color: #a9bed8; font-size: 10px; }
+.workshop-potion-count { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 28px; padding: 0 7px; border-radius: 9px; background: #183d55; color: #8ee8ff; }
+.workshop-potion-desc { min-height: 28px; font-size: 11px; }
+.workshop-recipe { display: flex; flex-wrap: wrap; gap: 5px; }
+.workshop-recipe-item { padding: 3px 6px; border: 1px solid rgba(255,255,255,.15); border-radius: 7px; background: rgba(0,0,0,.2); color: #f1f6ff; font-size: 9px; }
+.workshop-recipe-item.ready { border-color: rgba(74,222,128,.5); color: #a6ffbd; }
+.workshop-recipe-item.missing { border-color: rgba(248,113,113,.5); color: #ffb3b3; }
+.workshop-potion-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+.workshop-potion-actions .btn { flex: 1 1 125px; }
+.workshop-brew { padding: 8px 9px; border: 1px solid rgba(144,190,245,.25); border-radius: 9px; background: rgba(22,40,67,.65); }
+.workshop-brew + .workshop-brew { margin-top: 6px; }
+.workshop-brew-line { min-height: 34px; }
+.workshop-brew-line > span { color: #ffe184; font-size: 11px; }
+.workshop-progress { height: 5px; margin-top: 5px; overflow: hidden; border-radius: 4px; background: rgba(0,0,0,.4); }
+.workshop-progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#22c55e,#84cc16); }
+.workshop-empty { padding: 12px; border: 1px dashed rgba(144,190,245,.3); border-radius: 10px; color: #a9bed8; text-align: center; font-size: 12px; }
+.workshop-item-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 8px; }
+.workshop-item { min-width: 0; padding: 11px; border: 1px solid rgba(144,190,245,.3); border-radius: 12px; background: linear-gradient(160deg, rgba(30,52,83,.88), rgba(13,24,45,.94)); }
+.workshop-item-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.workshop-item-head > div { min-width: 0; }
+.workshop-item-head h4 { overflow-wrap: anywhere; }
+.workshop-item-head > b { flex: 0 0 auto; color: #ffe184; }
+.workshop-item-stats { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.workshop-item-stat { padding: 3px 6px; border-radius: 7px; background: rgba(4,14,31,.62); color: #cfe3ff; font-size: 9px; }
+@media (max-width: 560px) {
+  .workshop-panel { padding: 10px; }
+  .workshop-tabs { gap: 5px; }
+  .workshop-tab { min-height: 36px; padding: 7px; font-size: 11px; }
+  .workshop-block { padding: 9px; }
+  .workshop-potion-grid, .workshop-item-grid { grid-template-columns: 1fr; }
+}
+
+/* Поиск, фильтры и клавиатурная навигация в коллекции бойцов. */
+.fighter-filterbar { flex: 0 0 auto; display: grid; gap: 5px; margin: 0 0 5px; }
+.fighter-filterbar input {
+  width: 100%; min-width: 0; height: 34px; padding: 6px 9px; border: 1px solid rgba(144,190,245,.42);
+  border-radius: 9px; outline: none; background: rgba(4,14,31,.78); color: #f1f6ff; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1.2;
+}
+.fighter-filterbar input::placeholder { color: #9aacbf; }
+.fighter-filterbar input:focus, .fighter-filter-selects select:focus { border-color: #ffe36c; box-shadow: 0 0 0 2px rgba(255,227,108,.2); }
+.fighter-filter-selects { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 4px; }
+.fighter-filter-selects select {
+  width: 100%; min-width: 0; height: 30px; padding: 3px 5px; border: 1px solid rgba(144,190,245,.35);
+  border-radius: 7px; background: #172943; color: #edf5ff; font-family: inherit; font-size: clamp(8px,1.3vh,10px); font-weight: 700; line-height: 1.1;
+}
+.fighter-filter-selects option { background: #172943; color: #edf5ff; }
+.fighter-filter-meta { display: flex; align-items: center; justify-content: space-between; gap: 5px; color: #a9bed8; font-size: clamp(7px,1.25vh,9px); }
+.fighter-filter-reset { padding: 2px 4px; border: 0; background: transparent; color: #ffe184; font-family: inherit; font-weight: 800; cursor: pointer; }
+.fighter-keyboard-hint { color: #9fb2cc; font-size: clamp(7px,1.15vh,8px); line-height: 1.1; }
+.fighter-card:focus-visible { outline: 3px solid #fff09b; outline-offset: 2px; }
+.fighter-no-results { flex: 1 1 auto; padding: 12px 6px; color: #bdcce0; text-align: center; font-size: 11px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .fighter-filterbar { gap: 3px; margin-bottom: 3px; }
+  .fighter-filterbar input { height: 25px; padding: 2px 5px; font-size: 8px; }
+  .fighter-filter-selects { gap: 3px; }
+  .fighter-filter-selects select { height: 22px; padding: 1px 2px; font-size: 7px; }
+  .fighter-filter-meta { font-size: 7px; }
+  .fighter-keyboard-hint { font-size: 6px; }
+}
+
+/* Карусель персонажей в админке: поиск с клавиатуры, стрелки, колесо и свайп. */
+#modal .admin-char-picker-modal {
+  width: min(520px, 94vw); max-height: calc(100vh - 28px); overflow-y: auto;
+  padding: clamp(16px, 3vh, 24px); overscroll-behavior: contain;
+}
+.admin-char-picker > h3 { padding-right: 24px; margin-bottom: 4px; font-size: clamp(17px,2.7vh,21px); }
+.admin-char-picker-intro { margin: 0 0 9px; font-size: 11px; }
+.admin-char-picker-tools { display: grid; grid-template-columns: minmax(0,1fr) minmax(110px,.55fr); gap: 7px; margin-bottom: 10px; }
+#modal .admin-char-picker-modal .admin-char-picker-tools input,
+#modal .admin-char-picker-modal .admin-char-picker-tools select {
+  width: 100%; min-width: 0; height: 38px; margin: 0; padding: 7px 9px; border: 1px solid rgba(144,190,245,.42);
+  border-radius: 9px; background: #13233c; color: #f1f6ff; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1.2;
+}
+#modal .admin-char-picker-modal .admin-char-picker-tools select option { background: #13233c; color: #f1f6ff; }
+.admin-char-picker-controls { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; align-items: stretch; gap: 8px; }
+.admin-char-picker-arrow { min-width: 0; min-height: 68px; padding: 0 4px; border-radius: 12px; color: #fff0a8; font-family: inherit; font-size: 34px; font-weight: 900; line-height: 1; }
+.admin-char-picker-card {
+  min-width: 0; min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px;
+  border: 1px solid rgba(144,190,245,.38); border-radius: 15px; outline: none;
+  background: radial-gradient(ellipse at 50% 20%, rgba(77,126,184,.32), rgba(7,17,34,.94));
+  text-align: center; cursor: grab; touch-action: pan-y; user-select: none;
+}
+.admin-char-picker-card:active { cursor: grabbing; }
+.admin-char-picker-card:focus-visible { outline: 3px solid #ffe36c; outline-offset: 2px; }
+#admin-char-picker-current { width: 100%; }
+@keyframes admin-picker-next { from { opacity: .45; transform: translateX(14px) rotateY(-8deg) scale(.97); } to { opacity: 1; transform: translateX(0) rotateY(0) scale(1); } }
+@keyframes admin-picker-prev { from { opacity: .45; transform: translateX(-14px) rotateY(8deg) scale(.97); } to { opacity: 1; transform: translateX(0) rotateY(0) scale(1); } }
+.admin-char-picker-card.spin-next #admin-char-picker-current { animation: admin-picker-next .18s ease-out; }
+.admin-char-picker-card.spin-prev #admin-char-picker-current { animation: admin-picker-prev .18s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .admin-char-picker-card.spin-next #admin-char-picker-current,
+  .admin-char-picker-card.spin-prev #admin-char-picker-current { animation-duration: .01ms; }
+}
+.admin-char-picker-art { height: clamp(105px, 24vh, 168px); display: flex; align-items: center; justify-content: center; }
+.admin-char-picker-art .fighter-emoji { font-size: clamp(68px, 17vh, 122px); line-height: 1; }
+.admin-char-picker-art .fighter-sprite { max-width: 100%; max-height: 100%; object-fit: contain; }
+.admin-char-picker-name { margin-top: 4px; color: #fff; font-size: clamp(15px,2.7vh,21px); font-weight: 900; }
+.admin-char-picker-meta { margin-top: 3px; color: #ffe184; font-size: 11px; font-weight: 800; }
+.admin-char-picker-key { margin-top: 2px; color: #93a8c4; font-size: 9px; }
+.admin-char-picker-empty { color: #c3d0e3; font-size: 13px; line-height: 1.6; }
+.admin-char-picker-position { margin-top: 7px; color: #c3d0e3; font-size: 11px; font-weight: 800; text-align: center; }
+.admin-char-picker-hint { margin-top: 5px; color: #9fb2cc; font-size: 9px; text-align: center; }
+.admin-char-picker-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.admin-char-picker-footer .btn { min-width: 104px; }
+@media (max-width: 420px) {
+  #modal .admin-char-picker-modal { padding: 17px 13px; }
+  .admin-char-picker-controls { grid-template-columns: 38px minmax(0,1fr) 38px; gap: 5px; }
+  .admin-char-picker-arrow { min-height: 58px; font-size: 28px; }
+  .admin-char-picker-card { min-height: 190px; padding: 8px; }
+  .admin-char-picker-tools { grid-template-columns: minmax(0,1fr) 116px; gap: 5px; }
+  #modal .admin-char-picker-modal .admin-char-picker-tools input,
+  #modal .admin-char-picker-modal .admin-char-picker-tools select { padding: 6px; font-size: 10px; }
+}
+
 /* Индивидуальные лица выбранных бойцов в боевой расстановке. */
 .battle-hero-face { line-height: 1; }
 .battle-units.n1 .battle-hero-face { font-size: clamp(72px, 20vh, 160px); }
