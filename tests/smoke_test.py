@@ -205,9 +205,14 @@ check("кнопка админки доступна администратору
       rv.status_code == 200 and b"team-actions" in rv.data and b"admin-home" in rv.data and b"IS_ADMIN ?" in rv.data)
 check("свои бойцы в бою получают портрет по char_id",
       rv.status_code == 200 and b"battle-hero-face" in rv.data and b"STATE.characters" in rv.data and b"u.char_id" in rv.data)
+check("админский выбор персонажа — карусель с поиском, листанием и клавиатурой",
+      rv.status_code == 200 and b"openAdminCharPicker" in rv.data and b"adminCharPickerFilter" in rv.data and b"adminCharPickerMove" in rv.data and b"adminCharPickerKey" in rv.data and b"adminCharPickerWheel" in rv.data)
+check("коллекция бойцов поддерживает поиск, фильтры и клавиши стрелок/Enter",
+      rv.status_code == 200 and b"fighterCardKey" in rv.data and b"filterFighters" in rv.data and b"fighter-filter-rarity" in rv.data and b"fighter-filter-affinity" in rv.data and b"fighter-filter-team" in rv.data)
 rv = client.get("/app/style.css")
 check("в style.css есть landscape-медиазапрос", rv.status_code == 200 and b"orientation: landscape" in rv.data)
 check("стили коллекции и описания бойцов отдаются", rv.status_code == 200 and b"fighter-hub" in rv.data and b"fighter-description" in rv.data)
+check("стили выборов и фильтров бойцов отдаются", rv.status_code == 200 and b".fighter-filterbar" in rv.data and b".admin-char-picker-controls" in rv.data and b"admin-char-picker-card:focus-visible" in rv.data)
 check("ник не наезжает на верхние кнопки и валюты",
       rv.status_code == 200 and b"#tb-name" in rv.data and b"text-overflow: ellipsis" in rv.data and b"#topbar > .tb-side:first-child" in rv.data)
 check("низкий мобильный экран использует компактный список без перекрытий",

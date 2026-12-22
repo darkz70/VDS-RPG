@@ -59,6 +59,9 @@ var STANCE = {};      // char_id -> "attack"|"defend"
 var BATTLE_BUSY = false; // блокируем двойное отправление хода
 var CHAR_SELECTED_ID = null;
 var CHAR_DETAIL_TOKEN = 0;
+var FIGHTER_FILTERS = { query: "", rarity: "all", type: "all", team: "all", affinity: "all" };
+var ADMIN_CHAR_PICKER = null;
+var ADMIN_PROMO_CHAR = "";
 
 function charFaceFor(c) {
   if (!c) return "🦸";
@@ -67,6 +70,15 @@ function charFaceFor(c) {
   var cat = (META && META.characters) || [];
   for (var i = 0; i < cat.length; i++) { if (cat[i].key === key) return cat[i].face || "🦸"; }
   return "🦸";
+}
+function normalizeSearch(value) {
+  return String(value || "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+function characterAffinities(c) {
+  if (!c) return [];
+  var values = c.affinities || c.affs || (c.aff ? [c.aff] : []);
+  if (!Array.isArray(values)) values = [values];
+  return values.filter(Boolean).map(function (value) { return String(value); });
 }
 
 var IC_DARK = '<img class="ic" src="/app/img/darkness.png" alt="">';
@@ -680,6 +692,9 @@ function fighterCollectionProgress(chars) {
   }
   return { collected: collected, total: total };
 }
+function fighterFilterOption(value, label, current) {
+  return '<option value="' + esc(value) + '"' + (String(value) === String(current) ? ' selected' : '') + '>' + esc(label) + '</option>';
+}
 function renderChars() {
   var chars = (STATE && STATE.characters) || [];
   var team = (STATE && STATE.team) || [];
@@ -689,19 +704,37 @@ function renderChars() {
     return;
   }
   var selected = null;
-  chars.forEach(function (c) { if (c.id === CHAR_SELECTED_ID) selected = c; });
+  chars.forEach(function (c) { if (String(c.id) === String(CHAR_SELECTED_ID)) selected = c; });
   if (!selected) {
     chars.forEach(function (c) { if (!selected && team.indexOf(c.id) >= 0) selected = c; });
     if (!selected) selected = chars[0];
     CHAR_SELECTED_ID = selected.id;
   }
+
+  var affinities = {};
+  chars.forEach(function (c) { characterAffinities(c).forEach(function (aff) { affinities[aff] = true; }); });
+  var affinityOptions = fighterFilterOption("all", "Все стихии", FIGHTER_FILTERS.affinity);
+  Object.keys(affinities).sort().forEach(function (aff) { affinityOptions += fighterFilterOption(aff, aff, FIGHTER_FILTERS.affinity); });
+  var rarityOptions = fighterFilterOption("all", "Любая редкость", FIGHTER_FILTERS.rarity);
+  for (var rarityOption = 1; rarityOption <= 7; rarityOption++) {
+    rarityOptions += fighterFilterOption(String(rarityOption), "Редкость " + rarityOption, FIGHTER_FILTERS.rarity);
+  }
+  var typeOptions = fighterFilterOption("all", "Любой тип", FIGHTER_FILTERS.type) +
+    fighterFilterOption("phys", "Физический", FIGHTER_FILTERS.type) +
+    fighterFilterOption("mag", "Магический", FIGHTER_FILTERS.type);
+  var teamOptions = fighterFilterOption("all", "Все бойцы", FIGHTER_FILTERS.team) +
+    fighterFilterOption("team", "В отряде", FIGHTER_FILTERS.team) +
+    fighterFilterOption("bench", "Не в отряде", FIGHTER_FILTERS.team);
+
   var cards = "";
   chars.forEach(function (c) {
     var inTeam = team.indexOf(c.id) >= 0;
-    var isSelected = c.id === CHAR_SELECTED_ID;
+    var isSelected = String(c.id) === String(CHAR_SELECTED_ID);
     var rarity = fighterRarity(c);
     var lvl = Math.max(1, Math.min(20, Number(c.level) || 1));
-    cards += '<article class="fighter-card rarity-' + rarity + (isSelected ? ' selected' : '') + '" onclick="charDetail(&quot;' + esc(c.id) + '&quot;)">' +
+    var affs = characterAffinities(c);
+    var filterText = normalizeSearch([c.name, c.key, affs.join(" "), c.dmg_type === "mag" ? "магический" : "физический"].join(" "));
+    cards += '<article class="fighter-card rarity-' + rarity + (isSelected ? ' selected' : '') + '" data-char-id="' + esc(c.id) + '" data-search="' + esc(filterText) + '" data-rarity="' + rarity + '" data-type="' + (c.dmg_type === "mag" ? "mag" : "phys") + '" data-team="' + (inTeam ? "team" : "bench") + '" data-affinities="' + esc(affs.join("|")) + '" tabindex="0" role="group" aria-label="' + esc(c.name) + '" onkeydown="fighterCardKey(event,&quot;' + esc(c.id) + '&quot;)" onclick="charDetail(&quot;' + esc(c.id) + '&quot;)">' +
       '<div class="fighter-card-ribbon"><span>РЕДКОСТЬ ' + rarity + '</span>' + (inTeam ? '<b>✓ ОТРЯД</b>' : '') + '</div>' +
       '<div class="fighter-card-art">' + fighterPortraitMarkup(c) + '</div>' +
       '<div class="fighter-card-name">' + esc(c.name) + '</div>' +
@@ -713,15 +746,117 @@ function renderChars() {
   screen.innerHTML = '<div class="fighter-hub">' +
     '<section class="panel fighter-collection"><div class="fighter-collection-head"><div><span class="fighter-eyebrow">СОБРАНО ' + collectionProgress.collected + ' / ' + collectionProgress.total + ' БОЙЦОВ</span><h3>🎭 Бойцы <small>' + chars.length + '</small></h3></div>' +
       '<div class="fighter-team-count"><span>ОТРЯД</span><b>' + team.length + ' / ' + (STATE.team_size || 1) + '</b></div></div>' +
-      '<div class="fighter-grid">' + cards + '</div></section>' +
+      '<div class="fighter-filterbar">' +
+        '<input id="fighter-search" type="search" value="' + esc(FIGHTER_FILTERS.query) + '" placeholder="⌕ Найти бойца…" aria-label="Поиск бойцов по имени, ключу или стихии" oninput="filterFighters()">' +
+        '<div class="fighter-filter-selects">' +
+          '<select id="fighter-filter-rarity" aria-label="Фильтр по редкости" onchange="filterFighters()">' + rarityOptions + '</select>' +
+          '<select id="fighter-filter-type" aria-label="Фильтр по типу урона" onchange="filterFighters()">' + typeOptions + '</select>' +
+          '<select id="fighter-filter-team" aria-label="Фильтр по отряду" onchange="filterFighters()">' + teamOptions + '</select>' +
+          '<select id="fighter-filter-affinity" aria-label="Фильтр по стихии" onchange="filterFighters()">' + affinityOptions + '</select>' +
+        '</div>' +
+        '<div class="fighter-filter-meta"><span id="fighter-filter-count"></span><button type="button" class="fighter-filter-reset" onclick="resetFighterFilters()">Сбросить</button></div>' +
+        '<div class="fighter-keyboard-hint">Стрелки — выбор · Enter — открыть</div>' +
+      '</div>' +
+      '<div class="fighter-grid" role="group" aria-label="Коллекция бойцов">' + cards + '</div>' +
+      '<div id="fighter-no-results" class="fighter-no-results hidden">Никого не нашли. Измени поиск или фильтры.</div>' +
+    '</section>' +
     '<section class="panel fighter-detail-panel" id="fighter-detail-panel"><div class="fighter-detail-loading">Выбери бойца</div></section>' +
     '</div>';
-  renderCharacterDetail(CHAR_SELECTED_ID);
+  var visibleCount = filterFighters(false);
+  if (visibleCount) renderCharacterDetail(CHAR_SELECTED_ID);
+}
+function filterFighters(updateDetail) {
+  var searchInput = $("#fighter-search");
+  if (!searchInput) return 0;
+  FIGHTER_FILTERS.query = searchInput.value || "";
+  FIGHTER_FILTERS.rarity = $("#fighter-filter-rarity").value;
+  FIGHTER_FILTERS.type = $("#fighter-filter-type").value;
+  FIGHTER_FILTERS.team = $("#fighter-filter-team").value;
+  FIGHTER_FILTERS.affinity = $("#fighter-filter-affinity").value;
+  var query = normalizeSearch(FIGHTER_FILTERS.query);
+  var cards = document.querySelectorAll(".fighter-card[data-char-id]");
+  var visibleIds = [];
+  var selectedVisible = false;
+  cards.forEach(function (card) {
+    var cardAffinities = (card.getAttribute("data-affinities") || "").split("|");
+    var visible = (!query || normalizeSearch(card.getAttribute("data-search")).indexOf(query) >= 0) &&
+      (FIGHTER_FILTERS.rarity === "all" || card.getAttribute("data-rarity") === FIGHTER_FILTERS.rarity) &&
+      (FIGHTER_FILTERS.type === "all" || card.getAttribute("data-type") === FIGHTER_FILTERS.type) &&
+      (FIGHTER_FILTERS.team === "all" || card.getAttribute("data-team") === FIGHTER_FILTERS.team) &&
+      (FIGHTER_FILTERS.affinity === "all" || cardAffinities.indexOf(FIGHTER_FILTERS.affinity) >= 0);
+    card.classList.toggle("hidden", !visible);
+    card.setAttribute("aria-hidden", visible ? "false" : "true");
+    if (visible) {
+      visibleIds.push(card.getAttribute("data-char-id"));
+      if (String(card.getAttribute("data-char-id")) === String(CHAR_SELECTED_ID)) selectedVisible = true;
+    }
+  });
+  var count = $("#fighter-filter-count");
+  if (count) count.textContent = visibleIds.length + " / " + cards.length + " бойцов";
+  var empty = $("#fighter-no-results");
+  var wasEmpty = !!(empty && !empty.classList.contains("hidden"));
+  if (empty) empty.classList.toggle("hidden", visibleIds.length > 0);
+  if (!visibleIds.length) {
+    var detail = $("#fighter-detail-panel");
+    if (detail) detail.innerHTML = '<div class="fighter-detail-loading fighter-filter-empty-state">Нет бойцов по выбранным фильтрам</div>';
+    return 0;
+  }
+  if (!selectedVisible) {
+    CHAR_SELECTED_ID = visibleIds[0];
+    cards.forEach(function (card) { card.classList.toggle("selected", String(card.getAttribute("data-char-id")) === String(CHAR_SELECTED_ID)); });
+    if (updateDetail !== false) renderCharacterDetail(CHAR_SELECTED_ID);
+  } else if (updateDetail !== false && wasEmpty) {
+    renderCharacterDetail(CHAR_SELECTED_ID);
+  }
+  return visibleIds.length;
+}
+function resetFighterFilters() {
+  FIGHTER_FILTERS = { query: "", rarity: "all", type: "all", team: "all", affinity: "all" };
+  if ($("#fighter-search")) $("#fighter-search").value = "";
+  if ($("#fighter-filter-rarity")) $("#fighter-filter-rarity").value = "all";
+  if ($("#fighter-filter-type")) $("#fighter-filter-type").value = "all";
+  if ($("#fighter-filter-team")) $("#fighter-filter-team").value = "all";
+  if ($("#fighter-filter-affinity")) $("#fighter-filter-affinity").value = "all";
+  filterFighters();
 }
 function charDetail(cid) {
   CHAR_SELECTED_ID = String(cid || "");
   TAB = "chars";
-  render();
+  var cards = document.querySelectorAll(".fighter-card[data-char-id]");
+  var found = false;
+  cards.forEach(function (card) {
+    var selected = String(card.getAttribute("data-char-id")) === CHAR_SELECTED_ID;
+    card.classList.toggle("selected", selected);
+    if (selected) found = true;
+  });
+  if (!found) { render(); return; }
+  renderCharacterDetail(CHAR_SELECTED_ID);
+}
+function fighterCardKey(ev, cid) {
+  if (!ev || ev.target !== ev.currentTarget) return;
+  var cards = Array.prototype.slice.call(document.querySelectorAll(".fighter-card[data-char-id]:not(.hidden)"));
+  if (!cards.length) return;
+  if (ev.key === "Enter" || ev.key === " ") {
+    ev.preventDefault();
+    charDetail(cid);
+    return;
+  }
+  var direction = (ev.key === "ArrowRight" || ev.key === "ArrowDown") ? 1 :
+    ((ev.key === "ArrowLeft" || ev.key === "ArrowUp") ? -1 : 0);
+  if (!direction && ev.key !== "Home" && ev.key !== "End") return;
+  ev.preventDefault();
+  var index = -1;
+  cards.forEach(function (card, i) { if (String(card.getAttribute("data-char-id")) === String(cid)) index = i; });
+  if (ev.key === "Home") index = 0;
+  else if (ev.key === "End") index = cards.length - 1;
+  else index = (index + direction + cards.length) % cards.length;
+  var next = cards[index];
+  if (!next) return;
+  charDetail(next.getAttribute("data-char-id"));
+  next.focus();
+  if (next.scrollIntoView) {
+    try { next.scrollIntoView({ block: "nearest" }); } catch (e) { try { next.scrollIntoView(); } catch (e2) {} }
+  }
 }
 function toggleTeamCard(ev, cid) {
   if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -729,7 +864,7 @@ function toggleTeamCard(ev, cid) {
 }
 async function renderCharacterDetail(cid) {
   var c = null;
-  (STATE.characters || []).forEach(function (x) { if (x.id === cid) c = x; });
+  (STATE.characters || []).forEach(function (x) { if (String(x.id) === String(cid)) c = x; });
   var view = $("#fighter-detail-panel");
   if (!c || !view) return;
   var token = ++CHAR_DETAIL_TOKEN;
@@ -1044,9 +1179,6 @@ async function renderAdmin() {
   var opts = ADMIN_LIST.map(function (p) {
     return '<div class="dd-item" onclick="pickAdminPlayer(' + p.tg_id + ')">' + esc(p.name || p.tg_id) + ' <span class="muted">⭐' + p.level + '</span></div>';
   }).join("");
-  var charOpts = ((META && META.characters) || []).map(function (c) {
-    return '<div class="dd-item" onclick="pickAdminChar(\'' + c.key + '\', \'' + esc(c.name) + '\')">' + esc(c.name) + '</div>';
-  }).join("");
   screen.innerHTML =
     '<div class="panel"><h3>🛠 Админка</h3>' +
       '<div style="display:flex;gap:10px;margin-bottom:10px">' +
@@ -1060,9 +1192,9 @@ async function renderAdmin() {
       '<div class="row"><span>Тьма</span><input id="pc-dark" type="number" value="0" style="width:90px;padding:8px;border-radius:8px;border:1px solid var(--line2);background:rgba(0,0,0,.3);color:var(--text);font:inherit"></div>' +
       '<div class="row"><span>Э Gez</span><input id="pc-egez" type="number" value="0" style="width:90px;padding:8px;border-radius:8px;border:1px solid var(--line2);background:rgba(0,0,0,.3);color:var(--text);font:inherit"></div>' +
       '<div class="row"><span>Свитки</span><input id="pc-scroll" type="number" value="0" style="width:90px;padding:8px;border-radius:8px;border:1px solid var(--line2);background:rgba(0,0,0,.3);color:var(--text);font:inherit"></div>' +
-      '<div class="row"><span>Персонаж</span><span class="dd"><b id="pc-char-btn" onclick="ddT(\'pc-char-list\')">—</b><div class="dd-list hidden" id="pc-char-list">' + charOpts + '</div></span></div>' +
+      '<div class="row"><span>Персонаж</span><button type="button" class="btn small admin-character-open" id="pc-char-btn" onclick="adminOpenPromoCharPicker()">' + esc(adminCharNameByKey(ADMIN_PROMO_CHAR) || "— выбрать —") + '</button></div>' +
       '<div class="row"><span>Активаций</span><input id="pc-uses" type="number" value="1" style="width:90px;padding:8px;border-radius:8px;border:1px solid var(--line2);background:rgba(0,0,0,.3);color:var(--text);font:inherit"></div>' +
-      '<input type="hidden" id="pc-char" value="">' +
+      '<input type="hidden" id="pc-char" value="' + esc(ADMIN_PROMO_CHAR) + '">' +
       '<div style="display:flex;gap:10px;margin-top:10px"><button class="btn" onclick="createPromo()">Создать промокод</button><button class="btn small" onclick="delPromo()">Удалить промокод</button></div>' +
     '</div>' +
     '<div class="panel"><h3>📢 Рассылка</h3>' +
@@ -1071,11 +1203,6 @@ async function renderAdmin() {
     '</div>';
 }
 function ddT(id) { var l = document.getElementById(id); if (l) l.classList.toggle("hidden"); }
-function pickAdminChar(key, name) {
-  document.getElementById("pc-char").value = key;
-  document.getElementById("pc-char-btn").textContent = name;
-  document.getElementById("pc-char-list").classList.add("hidden");
-}
 function pickAdminPlayer(tgId) {
   document.getElementById("adm-pick").textContent = "…";
   for (var i = 0; i < ADMIN_LIST.length; i++) {
@@ -1112,8 +1239,17 @@ async function adminGive(tgId, field, val) {
   toast(r.ok ? "Выдано" : r.error);
   if (r.ok) renderAdmin();
 }
-function openModal(html) { $("#modal-box").innerHTML = '<button class="m-close" onclick="closeModal()">✕</button>' + html; $("#modal").classList.remove("hidden"); }
-function closeModal() { $("#modal").classList.add("hidden"); }
+function openModal(html, extraClass) {
+  var box = $("#modal-box");
+  box.className = "m-box" + (extraClass ? " " + extraClass : "");
+  box.innerHTML = '<button class="m-close" onclick="closeModal()" aria-label="Закрыть">✕</button>' + html;
+  $("#modal").classList.remove("hidden");
+}
+function closeModal() {
+  $("#modal").classList.add("hidden");
+  if ($("#modal-box")) $("#modal-box").className = "m-box";
+  ADMIN_CHAR_PICKER = null;
+}
 function adminGiveField(tgId, field) {
   var labels = { darkness: "Тьму", egez: "Э Gez", scrolls: "Свитков", exp: "опыта" };
   openModal(
@@ -1129,12 +1265,152 @@ async function adminDoGive(tgId, field) {
   closeModal();
   adminGive(tgId, field, v);
 }
+function adminCharNameByKey(key) {
+  var items = (META && Array.isArray(META.characters)) ? META.characters : [];
+  for (var i = 0; i < items.length; i++) if (String(items[i].key) === String(key)) return items[i].name || items[i].key;
+  return "";
+}
+function adminOpenPromoCharPicker() {
+  var hidden = $("#pc-char");
+  openAdminCharPicker("promo", 0, ADMIN_PROMO_CHAR || (hidden ? hidden.value : ""));
+}
 function adminGiveChar(tgId) {
-  var opts = ((META && META.characters) || []).map(function (c) {
-    return '<div class="dd-item" onclick="adminPickGiveChar(' + tgId + ',\'' + c.key + '\',\'' + esc(c.name) + '\')">' + esc(c.name) + '</div>';
-  }).join("");
-  openModal('<h3 style="margin-bottom:8px">Выдать персонажа</h3><div class="dd-list" style="position:static;max-height:260px;overflow-y:auto">' + opts + '</div>' +
-    '<button class="btn small" style="margin-top:10px" onclick="closeModal()">Отмена</button>');
+  openAdminCharPicker("give", tgId, "");
+}
+function openAdminCharPicker(mode, tgId, selectedKey) {
+  var items = (META && Array.isArray(META.characters)) ? META.characters.slice() : [];
+  if (!items.length) { toast("Список персонажей пуст"); return; }
+  var startIndex = 0;
+  items.forEach(function (item, i) { if (String(item.key) === String(selectedKey)) startIndex = i; });
+  ADMIN_CHAR_PICKER = { mode: mode, tgId: tgId, items: items, filtered: items.slice(), index: startIndex, dragX: null, direction: 0 };
+  var rarityOptions = '<option value="all">Любая редкость</option>';
+  for (var rarity = 1; rarity <= 7; rarity++) rarityOptions += '<option value="' + rarity + '">Редкость ' + rarity + '</option>';
+  var title = mode === "promo" ? "Выбрать персонажа для промокода" : "Выдать персонажа";
+  openModal(
+    '<div class="admin-char-picker" onkeydown="adminCharPickerKey(event)">' +
+      '<h3>' + title + '</h3>' +
+      '<p class="muted admin-char-picker-intro">Введи имя или листай карточки стрелками, свайпом либо колесом.</p>' +
+      '<div class="admin-char-picker-tools">' +
+        '<input id="admin-char-search" type="search" placeholder="Поиск по имени или ключу…" aria-label="Поиск персонажа" oninput="adminCharPickerFilter()">' +
+        '<select id="admin-char-rarity" aria-label="Фильтр по редкости" onchange="adminCharPickerFilter()">' + rarityOptions + '</select>' +
+      '</div>' +
+      '<div class="admin-char-picker-controls">' +
+        '<button type="button" class="btn admin-char-picker-arrow" onclick="adminCharPickerMove(-1)" aria-label="Предыдущий персонаж">‹</button>' +
+        '<div class="admin-char-picker-card" id="admin-char-picker-card" tabindex="0" role="group" aria-label="Карточка персонажа" onpointerdown="adminCharPickerPointerDown(event)" onpointerup="adminCharPickerPointerUp(event)" onwheel="adminCharPickerWheel(event)">' +
+          '<div id="admin-char-picker-current"></div>' +
+        '</div>' +
+        '<button type="button" class="btn admin-char-picker-arrow" onclick="adminCharPickerMove(1)" aria-label="Следующий персонаж">›</button>' +
+      '</div>' +
+      '<div class="admin-char-picker-position" id="admin-char-picker-position"></div>' +
+      '<div class="admin-char-picker-hint">Клавиши ↑ / ↓ или ← / → · Enter — выбрать</div>' +
+      '<div class="admin-char-picker-footer"><button type="button" class="btn small" onclick="closeModal()">Отмена</button><button type="button" class="btn btn-play" id="admin-char-picker-confirm" onclick="adminCharPickerConfirm()">Выбрать</button></div>' +
+    '</div>',
+    "admin-char-picker-modal"
+  );
+  adminCharPickerDraw();
+  setTimeout(function () { var input = $("#admin-char-search"); if (input) input.focus(); }, 0);
+}
+function adminCharPickerDraw() {
+  var state = ADMIN_CHAR_PICKER;
+  if (!state) return;
+  var current = $("#admin-char-picker-current");
+  var card = $("#admin-char-picker-card");
+  var position = $("#admin-char-picker-position");
+  var buttons = document.querySelectorAll(".admin-char-picker-arrow");
+  var confirm = $("#admin-char-picker-confirm");
+  if (!state.filtered.length) {
+    if (current) current.innerHTML = '<div class="admin-char-picker-empty">Ничего не найдено.<br>Измени поиск или редкость.</div>';
+    if (position) position.textContent = "0 / 0";
+    if (buttons.length) buttons.forEach(function (button) { button.disabled = true; });
+    if (confirm) confirm.disabled = true;
+    return;
+  }
+  state.index = Math.max(0, Math.min(state.index, state.filtered.length - 1));
+  var character = state.filtered[state.index];
+  var affs = characterAffinities(character);
+  if (card) card.classList.remove("spin-next", "spin-prev");
+  if (current) current.innerHTML = '<div class="admin-char-picker-art">' + fighterPortraitMarkup(character) + '</div>' +
+    '<div class="admin-char-picker-name">' + esc(character.name || character.key) + '</div>' +
+    '<div class="admin-char-picker-meta">Редкость ' + fighterRarity(character) + (affs.length ? ' · ' + esc(affs.join(" · ")) : "") + '</div>' +
+    '<div class="admin-char-picker-key">' + esc(character.key || "") + '</div>';
+  if (card && state.direction) {
+    void card.offsetWidth;
+    card.classList.add(state.direction > 0 ? "spin-next" : "spin-prev");
+  }
+  state.direction = 0;
+  if (position) position.textContent = (state.index + 1) + " / " + state.filtered.length;
+  if (buttons.length) buttons.forEach(function (button) { button.disabled = state.filtered.length < 2; });
+  if (confirm) confirm.disabled = false;
+}
+function adminCharPickerFilter() {
+  var state = ADMIN_CHAR_PICKER;
+  if (!state) return;
+  var input = $("#admin-char-search");
+  var rarity = $("#admin-char-rarity");
+  var query = normalizeSearch(input ? input.value : "");
+  var rarityFilter = rarity ? rarity.value : "all";
+  var previous = state.filtered[state.index];
+  state.filtered = state.items.filter(function (character) {
+    var text = normalizeSearch([character.name, character.key, character.aff].join(" "));
+    return (!query || text.indexOf(query) >= 0) && (rarityFilter === "all" || String(fighterRarity(character)) === rarityFilter);
+  });
+  var newIndex = 0;
+  if (previous) state.filtered.forEach(function (character, i) { if (character.key === previous.key) newIndex = i; });
+  state.index = newIndex;
+  state.direction = 0;
+  adminCharPickerDraw();
+}
+function adminCharPickerMove(direction) {
+  var state = ADMIN_CHAR_PICKER;
+  if (!state || !state.filtered.length) return;
+  state.direction = direction >= 0 ? 1 : -1;
+  state.index = (state.index + direction + state.filtered.length) % state.filtered.length;
+  adminCharPickerDraw();
+}
+function adminCharPickerKey(ev) {
+  if (!ev || !ADMIN_CHAR_PICKER) return;
+  if (ev.key === "Escape") { ev.preventDefault(); closeModal(); return; }
+  var target = ev.target || {};
+  if (target.tagName === "BUTTON" || target.tagName === "SELECT") return;
+  if (target.id === "admin-char-search" && (ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key === " ")) return;
+  if (target.id === "admin-char-search" && (ev.key === "Home" || ev.key === "End")) return;
+  if (ev.key === "ArrowDown" || ev.key === "ArrowRight") { ev.preventDefault(); adminCharPickerMove(1); }
+  else if (ev.key === "ArrowUp" || ev.key === "ArrowLeft") { ev.preventDefault(); adminCharPickerMove(-1); }
+  else if (ev.key === "Home" || ev.key === "End") {
+    ev.preventDefault();
+    ADMIN_CHAR_PICKER.index = ev.key === "Home" ? 0 : ADMIN_CHAR_PICKER.filtered.length - 1;
+    ADMIN_CHAR_PICKER.direction = 0;
+    adminCharPickerDraw();
+  }
+  else if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); adminCharPickerConfirm(); }
+}
+function adminCharPickerPointerDown(ev) {
+  if (ADMIN_CHAR_PICKER && ev) ADMIN_CHAR_PICKER.dragX = ev.clientX;
+}
+function adminCharPickerPointerUp(ev) {
+  if (!ADMIN_CHAR_PICKER || !ev || ADMIN_CHAR_PICKER.dragX === null) return;
+  var delta = ev.clientX - ADMIN_CHAR_PICKER.dragX;
+  ADMIN_CHAR_PICKER.dragX = null;
+  if (Math.abs(delta) > 35) adminCharPickerMove(delta < 0 ? 1 : -1);
+}
+function adminCharPickerWheel(ev) {
+  if (!ev || !ADMIN_CHAR_PICKER || !ADMIN_CHAR_PICKER.filtered.length) return;
+  if (ev.deltaY) { ev.preventDefault(); adminCharPickerMove(ev.deltaY > 0 ? 1 : -1); }
+}
+function adminCharPickerConfirm() {
+  var state = ADMIN_CHAR_PICKER;
+  if (!state || !state.filtered.length) return;
+  var selected = state.filtered[state.index];
+  if (state.mode === "promo") {
+    ADMIN_PROMO_CHAR = selected.key;
+    var hidden = $("#pc-char");
+    var button = $("#pc-char-btn");
+    if (hidden) hidden.value = selected.key;
+    if (button) button.textContent = selected.name || selected.key;
+    closeModal();
+    return;
+  }
+  adminPickGiveChar(state.tgId, selected.key, selected.name || selected.key);
 }
 async function adminPickGiveChar(tgId, key, name) {
   closeModal();

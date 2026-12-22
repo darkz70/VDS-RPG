@@ -687,6 +687,88 @@ img.ic { width: 1.4em; height: 1.4em; vertical-align: -0.3em; border-radius: 4px
   #tb-egez { max-width: clamp(60px, 14vw, 104px); }
 }
 
+/* Поиск, фильтры и клавиатурная навигация в коллекции бойцов. */
+.fighter-filterbar { flex: 0 0 auto; display: grid; gap: 5px; margin: 0 0 5px; }
+.fighter-filterbar input {
+  width: 100%; min-width: 0; height: 34px; padding: 6px 9px; border: 1px solid rgba(144,190,245,.42);
+  border-radius: 9px; outline: none; background: rgba(4,14,31,.78); color: #f1f6ff; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1.2;
+}
+.fighter-filterbar input::placeholder { color: #9aacbf; }
+.fighter-filterbar input:focus, .fighter-filter-selects select:focus { border-color: #ffe36c; box-shadow: 0 0 0 2px rgba(255,227,108,.2); }
+.fighter-filter-selects { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 4px; }
+.fighter-filter-selects select {
+  width: 100%; min-width: 0; height: 30px; padding: 3px 5px; border: 1px solid rgba(144,190,245,.35);
+  border-radius: 7px; background: #172943; color: #edf5ff; font-family: inherit; font-size: clamp(8px,1.3vh,10px); font-weight: 700; line-height: 1.1;
+}
+.fighter-filter-selects option { background: #172943; color: #edf5ff; }
+.fighter-filter-meta { display: flex; align-items: center; justify-content: space-between; gap: 5px; color: #a9bed8; font-size: clamp(7px,1.25vh,9px); }
+.fighter-filter-reset { padding: 2px 4px; border: 0; background: transparent; color: #ffe184; font-family: inherit; font-weight: 800; cursor: pointer; }
+.fighter-keyboard-hint { color: #9fb2cc; font-size: clamp(7px,1.15vh,8px); line-height: 1.1; }
+.fighter-card:focus-visible { outline: 3px solid #fff09b; outline-offset: 2px; }
+.fighter-no-results { flex: 1 1 auto; padding: 12px 6px; color: #bdcce0; text-align: center; font-size: 11px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .fighter-filterbar { gap: 3px; margin-bottom: 3px; }
+  .fighter-filterbar input { height: 25px; padding: 2px 5px; font-size: 8px; }
+  .fighter-filter-selects { gap: 3px; }
+  .fighter-filter-selects select { height: 22px; padding: 1px 2px; font-size: 7px; }
+  .fighter-filter-meta { font-size: 7px; }
+  .fighter-keyboard-hint { font-size: 6px; }
+}
+
+/* Карусель персонажей в админке: поиск с клавиатуры, стрелки, колесо и свайп. */
+#modal .admin-char-picker-modal {
+  width: min(520px, 94vw); max-height: calc(100vh - 28px); overflow-y: auto;
+  padding: clamp(16px, 3vh, 24px); overscroll-behavior: contain;
+}
+.admin-char-picker > h3 { padding-right: 24px; margin-bottom: 4px; font-size: clamp(17px,2.7vh,21px); }
+.admin-char-picker-intro { margin: 0 0 9px; font-size: 11px; }
+.admin-char-picker-tools { display: grid; grid-template-columns: minmax(0,1fr) minmax(110px,.55fr); gap: 7px; margin-bottom: 10px; }
+#modal .admin-char-picker-modal .admin-char-picker-tools input,
+#modal .admin-char-picker-modal .admin-char-picker-tools select {
+  width: 100%; min-width: 0; height: 38px; margin: 0; padding: 7px 9px; border: 1px solid rgba(144,190,245,.42);
+  border-radius: 9px; background: #13233c; color: #f1f6ff; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1.2;
+}
+#modal .admin-char-picker-modal .admin-char-picker-tools select option { background: #13233c; color: #f1f6ff; }
+.admin-char-picker-controls { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; align-items: stretch; gap: 8px; }
+.admin-char-picker-arrow { min-width: 0; min-height: 68px; padding: 0 4px; border-radius: 12px; color: #fff0a8; font-family: inherit; font-size: 34px; font-weight: 900; line-height: 1; }
+.admin-char-picker-card {
+  min-width: 0; min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px;
+  border: 1px solid rgba(144,190,245,.38); border-radius: 15px; outline: none;
+  background: radial-gradient(ellipse at 50% 20%, rgba(77,126,184,.32), rgba(7,17,34,.94));
+  text-align: center; cursor: grab; touch-action: pan-y; user-select: none;
+}
+.admin-char-picker-card:active { cursor: grabbing; }
+.admin-char-picker-card:focus-visible { outline: 3px solid #ffe36c; outline-offset: 2px; }
+#admin-char-picker-current { width: 100%; }
+@keyframes admin-picker-next { from { opacity: .45; transform: translateX(14px) rotateY(-8deg) scale(.97); } to { opacity: 1; transform: translateX(0) rotateY(0) scale(1); } }
+@keyframes admin-picker-prev { from { opacity: .45; transform: translateX(-14px) rotateY(8deg) scale(.97); } to { opacity: 1; transform: translateX(0) rotateY(0) scale(1); } }
+.admin-char-picker-card.spin-next #admin-char-picker-current { animation: admin-picker-next .18s ease-out; }
+.admin-char-picker-card.spin-prev #admin-char-picker-current { animation: admin-picker-prev .18s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .admin-char-picker-card.spin-next #admin-char-picker-current,
+  .admin-char-picker-card.spin-prev #admin-char-picker-current { animation-duration: .01ms; }
+}
+.admin-char-picker-art { height: clamp(105px, 24vh, 168px); display: flex; align-items: center; justify-content: center; }
+.admin-char-picker-art .fighter-emoji { font-size: clamp(68px, 17vh, 122px); line-height: 1; }
+.admin-char-picker-art .fighter-sprite { max-width: 100%; max-height: 100%; object-fit: contain; }
+.admin-char-picker-name { margin-top: 4px; color: #fff; font-size: clamp(15px,2.7vh,21px); font-weight: 900; }
+.admin-char-picker-meta { margin-top: 3px; color: #ffe184; font-size: 11px; font-weight: 800; }
+.admin-char-picker-key { margin-top: 2px; color: #93a8c4; font-size: 9px; }
+.admin-char-picker-empty { color: #c3d0e3; font-size: 13px; line-height: 1.6; }
+.admin-char-picker-position { margin-top: 7px; color: #c3d0e3; font-size: 11px; font-weight: 800; text-align: center; }
+.admin-char-picker-hint { margin-top: 5px; color: #9fb2cc; font-size: 9px; text-align: center; }
+.admin-char-picker-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.admin-char-picker-footer .btn { min-width: 104px; }
+@media (max-width: 420px) {
+  #modal .admin-char-picker-modal { padding: 17px 13px; }
+  .admin-char-picker-controls { grid-template-columns: 38px minmax(0,1fr) 38px; gap: 5px; }
+  .admin-char-picker-arrow { min-height: 58px; font-size: 28px; }
+  .admin-char-picker-card { min-height: 190px; padding: 8px; }
+  .admin-char-picker-tools { grid-template-columns: minmax(0,1fr) 116px; gap: 5px; }
+  #modal .admin-char-picker-modal .admin-char-picker-tools input,
+  #modal .admin-char-picker-modal .admin-char-picker-tools select { padding: 6px; font-size: 10px; }
+}
+
 /* Индивидуальные лица выбранных бойцов в боевой расстановке. */
 .battle-hero-face { line-height: 1; }
 .battle-units.n1 .battle-hero-face { font-size: clamp(72px, 20vh, 160px); }
