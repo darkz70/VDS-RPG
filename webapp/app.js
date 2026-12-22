@@ -483,7 +483,210 @@ async function riftClose() {
   renderRifts();
 }
 
-/* ── Бой ── */
+/* ── Бой: регистрируемые сценарии катсцен ── */
+var BATTLE_CUTSCENES = {};
+var BATTLE_CUTSCENE_COLORS = {
+  violet: "#c084fc", gold: "#fde047", orange: "#fb923c", cyan: "#67e8f9", teal: "#5eead4", blue: "#93c5fd"
+};
+var BATTLE_CUTSCENE_AFFINITY_PALETTE = {
+  "Огонь": "orange", "Лёд": "cyan", "Вода": "blue", "Пар": "cyan", "Воздух": "teal", "Песок": "orange",
+  "Кристалл": "violet", "Кислота": "teal", "Металл": "blue", "Земля": "orange", "Порядок": "gold", "Хаос": "violet",
+  "Время": "violet", "Скорость": "cyan", "Пространство": "blue", "Гравитация": "violet", "Магнит": "blue", "Молния": "violet",
+  "Энергия": "cyan", "Пустота": "violet", "Жизнь": "teal", "Смерть": "violet", "Кровь": "orange", "Яд": "teal",
+  "Природа": "teal", "Дыхание": "cyan", "Сон": "violet", "Страх": "violet", "Плазма": "orange", "Кость": "blue",
+  "Свет": "gold", "Иллюзия": "violet", "Пси": "violet", "Связь": "cyan", "Память": "blue", "Катапси": "violet",
+  "Тень": "violet", "Звук": "cyan", "Руны": "gold", "Механика": "blue"
+};
+var BATTLE_CUTSCENE_EFFECTS = { lunge: 1, trail: 1, projectile: 1, impact: 1, camera: 1, damage: 1, evade: 1, guard: 1, label: 1 };
+function registerBattleCutscene(name, definition) {
+  if (!name || !definition || !Array.isArray(definition.timeline)) return false;
+  var palette = BATTLE_CUTSCENE_COLORS[definition.palette] ? definition.palette : "violet";
+  var timeline = definition.timeline.filter(function (cue) {
+    return cue && BATTLE_CUTSCENE_EFFECTS[cue.effect];
+  }).map(function (cue) {
+    return { at: Math.max(0, Math.min(5000, Number(cue.at) || 0)), effect: cue.effect };
+  });
+  timeline.sort(function (a, b) { return a.at - b.at; });
+  var lastCue = timeline.length ? timeline[timeline.length - 1].at : 0;
+  BATTLE_CUTSCENES[name] = {
+    duration: Math.max(lastCue + 100, Math.max(120, Math.min(6000, Number(definition.duration) || 360))),
+    travel: Math.max(0.08, Math.min(0.62, Number(definition.travel) || 0.34)),
+    palette: palette,
+    timeline: timeline
+  };
+  return true;
+}
+function battleCutscenePalette(event, profile) {
+  var flags = event.flags || [];
+  if (flags.indexOf("critical") >= 0 || flags.indexOf("heavy") >= 0 || flags.indexOf("combo") >= 0) return profile.palette;
+  return BATTLE_CUTSCENE_AFFINITY_PALETTE[event.affinity] || profile.palette;
+}
+registerBattleCutscene("slash", { duration: 440, travel: 0.34, palette: "violet", timeline: [
+  { at: 0, effect: "lunge" }, { at: 90, effect: "trail" }, { at: 140, effect: "impact" },
+  { at: 142, effect: "camera" }, { at: 150, effect: "damage" }
+] });
+registerBattleCutscene("critical-slash", { duration: 480, travel: 0.48, palette: "gold", timeline: [
+  { at: 0, effect: "lunge" }, { at: 88, effect: "trail" }, { at: 138, effect: "impact" },
+  { at: 140, effect: "camera" }, { at: 148, effect: "damage" }
+] });
+registerBattleCutscene("heavy-slash", { duration: 470, travel: 0.42, palette: "orange", timeline: [
+  { at: 0, effect: "lunge" }, { at: 105, effect: "trail" }, { at: 158, effect: "impact" },
+  { at: 160, effect: "camera" }, { at: 166, effect: "damage" }
+] });
+registerBattleCutscene("combo-slash", { duration: 410, travel: 0.28, palette: "cyan", timeline: [
+  { at: 0, effect: "lunge" }, { at: 70, effect: "trail" }, { at: 115, effect: "impact" },
+  { at: 116, effect: "camera" }, { at: 120, effect: "damage" }
+] });
+registerBattleCutscene("arcane-bolt", { duration: 650, travel: 0.12, palette: "cyan", timeline: [
+  { at: 0, effect: "projectile" }, { at: 355, effect: "impact" },
+  { at: 358, effect: "camera" }, { at: 365, effect: "damage" }
+] });
+registerBattleCutscene("dodge", { duration: 280, travel: 0.22, palette: "teal", timeline: [
+  { at: 0, effect: "evade" }, { at: 24, effect: "label" }
+] });
+registerBattleCutscene("guard", { duration: 270, travel: 0.12, palette: "blue", timeline: [
+  { at: 0, effect: "guard" }, { at: 20, effect: "label" }
+] });
+
+/*
+ * Cutscene format: { duration, travel, palette, timeline:[{at,effect}] }.
+ * Cues: lunge, trail, projectile, impact, camera, damage, evade, guard, label.
+ * Add a profile with registerBattleCutscene(), then select its key from a combat event's `animation`.
+ */
+function battleCutsceneDelay(ms) {
+  return new Promise(function (resolve) { setTimeout(resolve, Math.max(0, ms)); });
+}
+function battleCutsceneUnit(ref) {
+  if (!ref || !ref.side) return null;
+  var nodes = document.querySelectorAll(".battle-unit[data-side][data-unit-id]");
+  for (var i = 0; i < nodes.length; i++) {
+    if (nodes[i].getAttribute("data-side") === String(ref.side) && nodes[i].getAttribute("data-unit-id") === String(ref.id)) return nodes[i];
+  }
+  return null;
+}
+function battleCutscenePoint(figure, stage) {
+  var stageRect = stage.getBoundingClientRect();
+  var rect = figure ? figure.getBoundingClientRect() : null;
+  return rect ? { x: rect.left + rect.width / 2 - stageRect.left, y: rect.top + rect.height * 0.55 - stageRect.top } :
+    { x: stageRect.width / 2, y: stageRect.height / 2 };
+}
+function battleCutsceneAnimate(element, className, duration, color, vector) {
+  if (!element) return;
+  var timers = element._battleCutsceneTimers || (element._battleCutsceneTimers = {});
+  if (timers[className]) clearTimeout(timers[className]);
+  if (color) element.style.setProperty("--battle-fx-color", color);
+  if (vector) {
+    element.style.setProperty("--battle-cutscene-x", vector.x + "px");
+    element.style.setProperty("--battle-cutscene-y", vector.y + "px");
+  }
+  element.style.setProperty("--battle-cutscene-duration", duration + "ms");
+  element.classList.remove(className);
+  void element.offsetWidth;
+  element.classList.add(className);
+  timers[className] = setTimeout(function () {
+    element.classList.remove(className);
+    if (timers[className]) delete timers[className];
+  }, duration + 40);
+}
+function battleCutsceneSpawn(ctx, className, point, text, duration) {
+  var node = document.createElement("span");
+  node.className = "battle-fx " + className + " palette-" + ctx.palette;
+  node.style.left = point.x + "px";
+  node.style.top = point.y + "px";
+  if (text) node.textContent = text;
+  ctx.layer.appendChild(node);
+  setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, duration || 700);
+  return node;
+}
+function battleCutsceneDamage(ctx) {
+  var node = document.createElement("span");
+  node.className = "battle-fx battle-fx-damage palette-" + ctx.palette;
+  node.style.left = ctx.targetPoint.x + "px";
+  node.style.top = (ctx.targetPoint.y - 13) + "px";
+  var amount = document.createElement("b");
+  amount.textContent = "−" + fmt(Math.max(0, Math.round(Number(ctx.event.damage) || 0)));
+  node.appendChild(amount);
+  var flags = ctx.event.flags || [];
+  var label = flags.indexOf("critical") >= 0 ? "КРИТ" : flags.indexOf("heavy") >= 0 ? "ТЯЖЁЛЫЙ УДАР" : flags.indexOf("combo") >= 0 ? "КОМБО" : "";
+  if (label) {
+    var note = document.createElement("small");
+    note.textContent = label;
+    node.appendChild(note);
+  }
+  ctx.layer.appendChild(node);
+  setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 460);
+}
+function battleCutsceneCue(effect, ctx) {
+  var color = BATTLE_CUTSCENE_COLORS[ctx.palette] || BATTLE_CUTSCENE_COLORS.violet;
+  var x = Math.max(-112, Math.min(112, ctx.dx * ctx.profile.travel));
+  var y = Math.max(-32, Math.min(32, ctx.dy * ctx.profile.travel * 0.35));
+  if (effect === "lunge") {
+    battleCutsceneAnimate(ctx.actorFigure, "cutscene-lunge", 320, color, { x: x, y: y });
+  } else if (effect === "trail") {
+    var distance = Math.sqrt(ctx.dx * ctx.dx + ctx.dy * ctx.dy);
+    var trail = battleCutsceneSpawn(ctx, "battle-fx-trail", {
+      x: (ctx.actorPoint.x + ctx.targetPoint.x) / 2,
+      y: (ctx.actorPoint.y + ctx.targetPoint.y) / 2 - 4
+    }, "", 270);
+    trail.style.setProperty("--trail-length", Math.max(48, Math.min(205, distance * 0.66)) + "px");
+    trail.style.setProperty("--trail-angle", Math.atan2(ctx.dy, ctx.dx) + "rad");
+  } else if (effect === "projectile") {
+    var projectile = battleCutsceneSpawn(ctx, "battle-fx-projectile", ctx.actorPoint, "", 360);
+    projectile.style.setProperty("--projectile-x", ctx.dx + "px");
+    projectile.style.setProperty("--projectile-y", ctx.dy + "px");
+  } else if (effect === "impact") {
+    battleCutsceneSpawn(ctx, "battle-fx-impact", ctx.targetPoint, "", 300);
+  } else if (effect === "camera") {
+    battleCutsceneAnimate(ctx.stage, "cutscene-camera", ctx.palette === "gold" ? 220 : 170, color);
+  } else if (effect === "damage") {
+    battleCutsceneAnimate(ctx.targetFigure, "cutscene-hit", 260, color);
+    if (ctx.event.kind === "hit") battleCutsceneDamage(ctx);
+  } else if (effect === "evade") {
+    var retreatX = ctx.targetPoint.x >= ctx.actorPoint.x ? 22 : -22;
+    battleCutsceneAnimate(ctx.targetFigure, "cutscene-evade", 250, color, { x: retreatX, y: -7 });
+  } else if (effect === "guard") {
+    battleCutsceneAnimate(ctx.targetFigure, "cutscene-guard", 280, color);
+  } else if (effect === "label") {
+    var label = ctx.event.kind === "dodge" ? "УКЛОНЕНИЕ" : "ЗАЩИТА";
+    battleCutsceneSpawn(ctx, "battle-fx-label", { x: ctx.targetPoint.x, y: ctx.targetPoint.y - 27 }, label, 390);
+  }
+}
+async function playBattleCutscene(event, stage, layer) {
+  if (!event) return;
+  var profile = BATTLE_CUTSCENES[event.animation] || BATTLE_CUTSCENES[event.kind] || BATTLE_CUTSCENES.slash;
+  var actorNode = battleCutsceneUnit(event.attacker);
+  var targetNode = battleCutsceneUnit(event.target);
+  var actorFigure = actorNode && actorNode.querySelector(".battle-figure");
+  var targetFigure = targetNode && targetNode.querySelector(".battle-figure");
+  if (!targetFigure && event.kind === "guard") targetFigure = actorFigure;
+  if (!actorFigure && !targetFigure) return;
+  var actorPoint = battleCutscenePoint(actorFigure, stage);
+  var targetPoint = battleCutscenePoint(targetFigure || actorFigure, stage);
+  var start = Date.now();
+  var ctx = { event: event, profile: profile, palette: battleCutscenePalette(event, profile), stage: stage, layer: layer,
+    actorFigure: actorFigure || targetFigure, targetFigure: targetFigure || actorFigure,
+    actorPoint: actorPoint, targetPoint: targetPoint, dx: targetPoint.x - actorPoint.x, dy: targetPoint.y - actorPoint.y };
+  for (var i = 0; i < profile.timeline.length; i++) {
+    if (TAB !== "battle" || !document.documentElement.contains(stage)) return;
+    await battleCutsceneDelay(profile.timeline[i].at - (Date.now() - start));
+    battleCutsceneCue(profile.timeline[i].effect, ctx);
+  }
+  await battleCutsceneDelay(profile.duration - (Date.now() - start));
+}
+async function playBattleCutscenes(events) {
+  if (!Array.isArray(events) || !events.length || !screen) return;
+  try {
+    if (document.hidden || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+  } catch (e) {}
+  var stage = screen.querySelector(".battle-stage");
+  var layer = stage && stage.querySelector(".battle-cutscene-layer");
+  if (!stage || !layer) return;
+  for (var i = 0; i < events.length; i++) {
+    if (TAB !== "battle") return;
+    await playBattleCutscene(events[i], stage, layer);
+  }
+}
+
 async function startBattle(chapter, loc) {
   var r = await api("/api/battle/start", { chapter: chapter, loc: loc });
   if (!r.ok) { toast(r.error); return; }
@@ -532,9 +735,12 @@ function battleUnitMarkup(u, playerSide) {
   var dead = Number(u.hp) <= 0;
   var selected = !playerSide && !dead && Number(u.idx) === Number(BATTLE_TARGET);
   var cls = 'battle-unit ' + (playerSide ? 'ally' : 'enemy') + (dead ? ' dead' : '') + (selected ? ' selected' : '');
+  var unitSide = playerSide ? "ally" : "enemy";
+  var unitId = playerSide ? u.char_id : u.idx;
+  var unitData = ' data-side="' + unitSide + '" data-unit-id="' + esc(String(unitId)) + '"';
   var open = playerSide
-    ? '<div class="' + cls + '">'
-    : '<button type="button" class="' + cls + '" onclick="setBattleTarget(' + Number(u.idx) + ')" aria-pressed="' + (selected ? 'true' : 'false') + '"' + (dead || BATTLE_BUSY ? ' disabled' : '') + '>';
+    ? '<div class="' + cls + '"' + unitData + '>'
+    : '<button type="button" class="' + cls + '"' + unitData + ' onclick="setBattleTarget(' + Number(u.idx) + ')" aria-pressed="' + (selected ? 'true' : 'false') + '"' + (dead || BATTLE_BUSY ? ' disabled' : '') + '>';
   var close = playerSide ? '</div>' : '</button>';
   var hp = Number(u.hp || 0), maxHp = Number(u.max_hp || 0);
   var armor = Number(u.armor || 0), maxArmor = Number(u.max_armor || 0);
@@ -584,6 +790,7 @@ function renderBattle() {
     '<div class="battle-heading"><div class="battle-title">' + title + '</div><div class="battle-round">РАУНД ' + Number(s.round || 1) + ' <i>·</i> ' + fighters.length + ' × ' + enemies.length + '</div></div>' +
     '<div class="battle-stage ' + formationClass + '" data-formation="' + formation + '">' +
       battleSideMarkup(fighters, true) + '<div class="battle-vs">⚔️</div>' + battleSideMarkup(enemies, false) +
+      '<div class="battle-cutscene-layer" aria-hidden="true"></div>' +
     '</div>' +
     '<div class="battle-footer"><div class="battle-controls">' +
       '<button class="btn btn-play" id="battle-turn-btn" onclick="battleTurn()"' + (BATTLE_BUSY ? ' disabled' : '') + '>' + (BATTLE_BUSY ? '⏳ Ход…' : '⚔️ Выполнить ход') + '</button>' +
@@ -650,7 +857,13 @@ async function battleTurn() {
   try {
     var r = await api("/api/battle/turn", { actions: actions });
     if (!r.ok) { toast(r.error); rerender = true; return; }
-    BATTLE = r.battle || r;
+    var nextBattle = r.battle || r;
+    try { await playBattleCutscenes(nextBattle.events || []); } catch (sceneError) { /* Анимация не должна отменять уже обработанный сервером ход. */ }
+    BATTLE = nextBattle;
+    if (TAB !== "battle") {
+      if (BATTLE.over) { if (r.state) { STATE = r.state; renderChip(); } BATTLE = null; }
+      return;
+    }
     if (BATTLE.over) { BATTLE_BUSY = false; battleEnd(r); return; }
     rerender = true;
   } catch (e) {

@@ -436,6 +436,99 @@ img.ic { width: 1.4em; height: 1.4em; vertical-align: -0.3em; border-radius: 4px
 .battle-log div { padding: 1px 0; }
 .battle-screen.resolving .battle-vs { animation: battle-pulse .55s ease-in-out infinite alternate; }
 @keyframes battle-pulse { from { transform: scale(.92); filter: brightness(.85); } to { transform: scale(1.12); filter: brightness(1.5); } }
+
+/* Cutscene layer: the battlefield stays in place while actors, impact FX and damage animate above it. */
+.battle-cutscene-layer { position: absolute; z-index: 8; inset: 0; overflow: hidden; pointer-events: none; }
+.battle-figure.cutscene-lunge, .battle-figure.cutscene-hit, .battle-figure.cutscene-evade, .battle-figure.cutscene-guard {
+  position: relative; z-index: 5; will-change: transform, filter;
+}
+.battle-figure.cutscene-lunge { animation: battle-cutscene-lunge var(--battle-cutscene-duration, 320ms) cubic-bezier(.18,.78,.24,1) both; }
+.battle-figure.cutscene-hit { animation: battle-cutscene-hit var(--battle-cutscene-duration, 260ms) ease-out both; }
+.battle-figure.cutscene-evade { animation: battle-cutscene-evade var(--battle-cutscene-duration, 250ms) ease-in-out both; }
+.battle-figure.cutscene-guard::after {
+  content: ""; position: absolute; z-index: 4; inset: 8% 18% 1%; border: 2px solid var(--battle-fx-color, #93c5fd);
+  border-radius: 48% 48% 38% 38%; box-shadow: 0 0 15px var(--battle-fx-color, #93c5fd), inset 0 0 12px rgba(255,255,255,.5);
+  animation: battle-cutscene-shield var(--battle-cutscene-duration, 280ms) ease-out both;
+}
+.battle-stage.cutscene-camera { animation: battle-cutscene-camera var(--battle-cutscene-duration, 170ms) ease-out both; }
+.battle-fx { position: absolute; display: block; pointer-events: none; }
+.battle-fx.palette-violet { --battle-fx-color: #c084fc; }
+.battle-fx.palette-gold { --battle-fx-color: #fde047; }
+.battle-fx.palette-orange { --battle-fx-color: #fb923c; }
+.battle-fx.palette-cyan { --battle-fx-color: #67e8f9; }
+.battle-fx.palette-teal { --battle-fx-color: #5eead4; }
+.battle-fx.palette-blue { --battle-fx-color: #93c5fd; }
+.battle-fx-trail {
+  z-index: 2; width: var(--trail-length, 120px); height: 9px; transform: translate(-50%,-50%) rotate(var(--trail-angle, 0rad)) scaleX(.05);
+  transform-origin: center; opacity: 0; animation: battle-cutscene-trail 270ms cubic-bezier(.15,.75,.25,1) both;
+}
+.battle-fx-trail::before, .battle-fx-trail::after { content: ""; position: absolute; left: 0; right: 0; border-radius: 99px; }
+.battle-fx-trail::before { top: 3px; height: 4px; background: linear-gradient(90deg, transparent, var(--battle-fx-color), #fff 52%, var(--battle-fx-color), transparent); box-shadow: 0 0 10px var(--battle-fx-color); }
+.battle-fx-trail::after { top: 0; left: 18%; right: 18%; height: 2px; background: rgba(255,255,255,.9); transform: rotate(-9deg); }
+.battle-fx-projectile {
+  z-index: 3; width: 17px; height: 17px; border: 1px solid #fff; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 16%, var(--battle-fx-color) 38%, transparent 76%);
+  box-shadow: 0 0 12px 5px var(--battle-fx-color); transform: translate(-50%,-50%) scale(.35);
+  opacity: 0; animation: battle-cutscene-projectile 360ms cubic-bezier(.3,.65,.22,1) both;
+}
+.battle-fx-projectile::after { content: ""; position: absolute; right: 70%; top: 50%; width: 38px; height: 5px; border-radius: 99px; background: linear-gradient(90deg, transparent, var(--battle-fx-color)); transform: translateY(-50%); filter: blur(2px); }
+.battle-fx-impact {
+  z-index: 3; width: 56px; height: 56px; border: 2px solid rgba(255,255,255,.95); border-radius: 50%;
+  box-shadow: 0 0 12px 3px var(--battle-fx-color), inset 0 0 12px var(--battle-fx-color);
+  transform: translate(-50%,-50%) scale(.1); opacity: 0; animation: battle-cutscene-impact 240ms ease-out both;
+}
+.battle-fx-impact::before, .battle-fx-impact::after { content: ""; position: absolute; left: 50%; top: 50%; width: 68px; height: 2px; background: #fff; box-shadow: 0 0 8px var(--battle-fx-color); transform: translate(-50%,-50%) rotate(40deg); }
+.battle-fx-impact::after { transform: translate(-50%,-50%) rotate(-40deg); }
+.battle-fx-damage, .battle-fx-label {
+  z-index: 4; transform: translate(-50%,-50%); text-align: center; white-space: nowrap;
+  text-shadow: 0 2px 2px #0b1020, 0 0 9px var(--battle-fx-color);
+}
+.battle-fx-damage { display: flex; flex-direction: column; align-items: center; gap: 0; animation: battle-cutscene-damage 280ms cubic-bezier(.2,.75,.2,1) both; }
+.battle-fx-damage b { color: #fff; font-size: clamp(16px, 4vh, 27px); line-height: 1; font-weight: 1000; -webkit-text-stroke: .5px rgba(7,10,25,.85); }
+.battle-fx-damage small { color: var(--battle-fx-color); font-size: clamp(8px, 1.5vh, 11px); font-weight: 1000; letter-spacing: .12em; }
+.battle-fx-label { color: var(--battle-fx-color); font-size: clamp(9px, 1.7vh, 12px); font-weight: 1000; letter-spacing: .1em; animation: battle-cutscene-label 220ms ease-out both; }
+@keyframes battle-cutscene-lunge {
+  0% { transform: translate3d(0,0,0) scale(1); filter: brightness(1); }
+  23% { transform: translate3d(var(--battle-cutscene-x, 24px),var(--battle-cutscene-y, 0),0) scale(1.16); filter: brightness(1.6); }
+  48% { transform: translate3d(var(--battle-cutscene-x, 24px),var(--battle-cutscene-y, 0),0) scale(1.08); filter: brightness(1.3); }
+  100% { transform: translate3d(0,0,0) scale(1); filter: brightness(1); }
+}
+@keyframes battle-cutscene-hit {
+  0%,100% { transform: translate3d(0,0,0) scale(1); filter: brightness(1); }
+  18% { transform: translate3d(-5px,0,0) scale(.9); filter: brightness(2) drop-shadow(0 0 12px var(--battle-fx-color)); }
+  42% { transform: translate3d(5px,-1px,0) scale(1.04); filter: brightness(1.5) drop-shadow(0 0 8px var(--battle-fx-color)); }
+  68% { transform: translate3d(-2px,0,0) scale(1); }
+}
+@keyframes battle-cutscene-evade {
+  0%,100% { transform: translate3d(0,0,0) scale(1); filter: brightness(1); }
+  38% { transform: translate3d(var(--battle-cutscene-x, 20px),var(--battle-cutscene-y, -7px),0) scale(.92); filter: brightness(1.4); }
+}
+@keyframes battle-cutscene-shield { 0% { opacity: 0; transform: scale(.65); } 35% { opacity: .95; transform: scale(1.08); } 100% { opacity: 0; transform: scale(1.16); } }
+@keyframes battle-cutscene-camera {
+  0%,100% { transform: translate3d(0,0,0); }
+  22% { transform: translate3d(-3px,1px,0); }
+  44% { transform: translate3d(4px,-2px,0); }
+  66% { transform: translate3d(-2px,1px,0); }
+}
+@keyframes battle-cutscene-trail {
+  0% { opacity: 0; transform: translate(-50%,-50%) rotate(var(--trail-angle, 0rad)) scaleX(.04); }
+  18% { opacity: 1; transform: translate(-50%,-50%) rotate(var(--trail-angle, 0rad)) scaleX(1); }
+  100% { opacity: 0; transform: translate(-50%,-50%) rotate(var(--trail-angle, 0rad)) scaleX(.72); }
+}
+@keyframes battle-cutscene-projectile {
+  0% { opacity: 0; transform: translate(-50%,-50%) translate3d(0,0,0) scale(.35); }
+  14% { opacity: 1; }
+  100% { opacity: .9; transform: translate(-50%,-50%) translate3d(var(--projectile-x,0),var(--projectile-y,0),0) scale(1.25); }
+}
+@keyframes battle-cutscene-impact { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.1); } 30% { opacity: 1; transform: translate(-50%,-50%) scale(1.05); } 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.55); } }
+@keyframes battle-cutscene-damage { 0% { opacity: 0; transform: translate(-50%,-35%) scale(.7); } 16% { opacity: 1; transform: translate(-50%,-60%) scale(1.12); } 100% { opacity: 0; transform: translate(-50%,-150%) scale(.95); } }
+@keyframes battle-cutscene-label { 0% { opacity: 0; transform: translate(-50%,-30%) scale(.8); } 18% { opacity: 1; transform: translate(-50%,-55%) scale(1.04); } 100% { opacity: 0; transform: translate(-50%,-115%) scale(.95); } }
+@media (prefers-reduced-motion: reduce) {
+  .battle-screen.resolving .battle-vs, .battle-figure.cutscene-lunge, .battle-figure.cutscene-hit, .battle-figure.cutscene-evade,
+  .battle-figure.cutscene-guard::after, .battle-stage.cutscene-camera, .battle-fx {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+  }
+}
 @media (max-height: 480px) {
   .battle-screen { gap: 4px; }
   .battle-stage { height: 230px; }

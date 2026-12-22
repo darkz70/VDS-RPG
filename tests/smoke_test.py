@@ -173,6 +173,20 @@ client = app.test_client()
 init = "tg_id=42&first_name=API"
 rv = client.post("/api/auth", json={"initData": init})
 check("API auth (unsafe dev mode)", rv.get_json()["ok"])
+cutscene_init = "tg_id=44&first_name=Cutscene"
+cutscene_start = client.post("/api/battle/start", json={"initData": cutscene_init, "chapter": 1, "loc": 1}).get_json()
+cutscene_turn = {}
+if cutscene_start.get("ok"):
+    start_battle_view = cutscene_start.get("battle", {})
+    first_fighter = (start_battle_view.get("fighters") or [{}])[0]
+    first_enemy = (start_battle_view.get("enemies") or [{}])[0]
+    cutscene_turn = client.post("/api/battle/turn", json={"initData": cutscene_init, "actions": [{
+        "char_id": first_fighter.get("char_id"), "type": "attack", "target": first_enemy.get("idx", 0)
+    }]}).get_json()
+check("API пошагового боя передает события катсцен в клиент",
+      cutscene_start.get("ok") and any(e.get("kind") == "hit" and e.get("attacker", {}).get("side") == "ally" for e in cutscene_turn.get("battle", {}).get("events", [])))
+if cutscene_turn.get("battle", {}).get("over") is False:
+    client.post("/api/battle/abandon", json={"initData": cutscene_init})
 rv = client.post("/api/brewing", json={"initData": init})
 brewing = rv.get_json()
 check("API алхимии отдает рецепты, ингредиенты и варки",
@@ -222,6 +236,10 @@ check("кнопка админки доступна администратору
       rv.status_code == 200 and b"team-actions" in rv.data and b"admin-home" in rv.data and b"IS_ADMIN ?" in rv.data)
 check("свои бойцы в бою получают портрет по char_id",
       rv.status_code == 200 and b"battle-hero-face" in rv.data and b"STATE.characters" in rv.data and b"u.char_id" in rv.data)
+check("движок катсцен регистрирует сценарии и проигрывает события на арене",
+      rv.status_code == 200 and b"registerBattleCutscene" in rv.data and b"playBattleCutscenes" in rv.data and b"battle-cutscene-layer" in rv.data and b"data-unit-id" in rv.data and b"BATTLE_CUTSCENE_AFFINITY_PALETTE" in rv.data)
+check("атаки поддерживают сценарии удара, крита, комбо, снаряда, уклонения и защиты",
+      rv.status_code == 200 and b"critical-slash" in rv.data and b"combo-slash" in rv.data and b"arcane-bolt" in rv.data and b"projectile" in rv.data and b"BATTLE_CUTSCENE_EFFECTS" in rv.data)
 check("админский выбор персонажа — карусель с поиском, листанием и клавиатурой",
       rv.status_code == 200 and b"openAdminCharPicker" in rv.data and b"adminCharPickerFilter" in rv.data and b"adminCharPickerMove" in rv.data and b"adminCharPickerKey" in rv.data and b"adminCharPickerWheel" in rv.data)
 check("коллекция бойцов поддерживает поиск, фильтры и клавиши стрелок/Enter",
@@ -239,6 +257,8 @@ check("низкий мобильный экран использует комп�
       rv.status_code == 200 and b".team-actions" in rv.data and b"grid-auto-rows: minmax(57px, auto)" in rv.data and b".bsm .bottom .btn-play" in rv.data)
 check("размер лиц бойцов адаптируется к формации",
       rv.status_code == 200 and b".battle-units.n1 .battle-hero-face" in rv.data and b".battle-units.n3 .battle-hero-face" in rv.data)
+check("катсцены имеют слой, рывок, удар, вспышку, урон и дрожание камеры",
+      rv.status_code == 200 and b".battle-cutscene-layer" in rv.data and b"@keyframes battle-cutscene-lunge" in rv.data and b"@keyframes battle-cutscene-impact" in rv.data and b"@keyframes battle-cutscene-damage" in rv.data and b"@keyframes battle-cutscene-camera" in rv.data)
 
 # --- админ-панель ---
 admin_init = "tg_id=5992994003&first_name=Admin"
@@ -320,6 +340,7 @@ view = sb.get("battle", {})
 all_units = (view.get("fighters") or []) + (view.get("enemies") or [])
 check("сцена боя отдаёт HP и броню для каждого бойца",
       bool(all_units) and all(all(k in u for k in ("hp", "max_hp", "armor", "max_armor")) for u in all_units))
+check("сцена боя начинает с пустой очередью cutscene-событий", view.get("events") == [])
 turns = 0
 while bp.get("battle_session") and turns < 45:
     acts = [{"char_id": f["char_id"], "type": "attack", "target": bp["battle_session"]["enemies"][0]["idx"]}
@@ -327,6 +348,9 @@ while bp.get("battle_session") and turns < 45:
     rr = engine.battle_turn(bp, acts)
     turns += 1
 check("пошаговый бой завершился победой", rr["ok"] and rr["battle"]["over"] and rr["battle"]["win"])
+cutscene_events = rr["battle"].get("events") or []
+check("пошаговый бой отдаёт адресованные события попадания и особенность для катсцен",
+      any(e.get("kind") == "hit" and e.get("animation") and e.get("affinity") and e.get("attacker", {}).get("side") in ("ally", "enemy") and e.get("target", {}).get("side") in ("ally", "enemy") and e.get("damage", 0) > 0 for e in cutscene_events))
 check("попадания изнашивают броню", any(e["armor"] < e["max_armor"] for e in rr["battle"]["enemies"]))
 check("за победу выданы награды", rr.get("rewards") is not None and rr["rewards"]["exp"] > 0)
 check("пошаговый бой начисляет 100 тьмы за обычную локацию", rr.get("rewards", {}).get("darkness") == 100)

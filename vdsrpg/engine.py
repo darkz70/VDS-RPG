@@ -831,6 +831,7 @@ def _sess_public(sess):
         "chapter": sess["chapter"], "loc": sess["loc"], "round": sess["round"],
         "theme": sess["theme"], "log": sess["log"][-30:], "opponent": sess.get("opponent"), "opponent_is_bot": sess.get("opponent_is_bot"),
         "rank_key": sess.get("rank_key"), "ban_count": sess.get("ban_count", 0),
+        "events": sess.get("events", []),
         "fighters": [
             {"char_id": f["char_id"], "name": f["name"], "hp": max(0, f["hp"]), "max_hp": f["max_hp"],
              "armor": max(0, round(f.get("def", 0))),
@@ -865,14 +866,23 @@ def start_battle(player: dict, chapter: int, loc_n: int) -> dict:
     sess = {
         "chapter": chapter, "loc": loc_n, "theme": loc["theme"]["name"],
         "fighters": fighters, "enemies": enemies, "chances": chances,
-        "round": 1, "log": [f"⚔️ Бой начался: {loc['theme']['name']} — локация {loc_n}"],
+        "round": 1, "log": [f"⚔️ Бой начался: {loc['theme']['name']} — локация {loc_n}"], "events": [],
         "over": False, "win": None, "exp_buff": exp_buff, "dark_buff": dark_buff,
     }
     player["battle_session"] = sess
     return {"ok": True, "battle": _sess_public(sess)}
 
 
-def _sess_damage(sess, att, target, mult, tag=""):
+def _sess_unit_ref(unit):
+    """Короткий стабильный адрес бойца для клиентских анимаций."""
+    is_player = unit.get("kind") == "player"
+    return {
+        "side": "ally" if is_player else "enemy",
+        "id": str(unit.get("char_id") if is_player else unit.get("idx")),
+    }
+
+
+def _sess_damage(sess, att, target, mult, tag="", animation="slash", flags=None):
     aff = random.choice(att["affs"])
     base = att.get("dmg")
     if base is None:
@@ -888,12 +898,19 @@ def _sess_damage(sess, att, target, mult, tag=""):
         dmg *= strong
     raw = int(round(dmg * sm))
     mitigated = max(1, raw - int(target["def"]))
-    if target.get("defending"):
+    blocked = bool(target.get("defending"))
+    if blocked:
         mitigated = max(1, mitigated // 2)
         tag += " 🛡"
     target["def"] = max(0, target["def"] - raw // 10)
     target["hp"] -= mitigated
     sess["log"].append(f"Р{sess['round']}: {att['name']} ({aff}) → {target['name']}: урон {mitigated} (HP: {max(0, target['hp'])})" + (f" {tag}" if tag else ""))
+    sess.setdefault("events", []).append({
+        "kind": "hit", "animation": animation,
+        "attacker": _sess_unit_ref(att), "target": _sess_unit_ref(target), "affinity": aff,
+        "damage": mitigated, "target_hp": max(0, int(target["hp"])),
+        "blocked": blocked, "flags": list(flags or []),
+    })
     return mitigated
 
 
@@ -903,6 +920,7 @@ def battle_turn(player: dict, actions: list) -> dict:
     if not sess or sess["over"]:
         return {"ok": False, "error": "Нет активного боя"}
     acts = {a.get("char_id"): a for a in (actions or [])}
+    sess["events"] = []
     alive_f = [f for f in sess["fighters"] if f["hp"] > 0]
     alive_e = [e for e in sess["enemies"] if e["hp"] > 0]
     sess["log"].append(f"— Раунд {sess['round']} —")
@@ -915,6 +933,11 @@ def battle_turn(player: dict, actions: list) -> dict:
         if a.get("type") == "defend":
             f["defending"] = True
             sess["log"].append(f"Р{sess['round']}: 🛡 {f['name']} в защите")
+            sess["events"].append({
+                "kind": "guard", "animation": "guard",
+                "attacker": _sess_unit_ref(f), "target": _sess_unit_ref(f),
+                "damage": 0, "target_hp": max(0, int(f["hp"])), "blocked": True, "flags": [],
+            })
             continue
         tgt = None
         for e in sess["enemies"]:
@@ -925,14 +948,16 @@ def battle_turn(player: dict, actions: list) -> dict:
             tgt = random.choice([e for e in sess["enemies"] if e["hp"] > 0])
         mult = 1.0
         tag = ""
+        flags = []
         if sess["round"] >= D.CHANCES_FROM_ROUND and _roll(sess["chances"]["crit"]):
-            mult *= 1.5; sess["chances"]["crit"] /= 2; tag += " 💥 КРИТ ×1.5"
+            mult *= 1.5; sess["chances"]["crit"] /= 2; tag += " 💥 КРИТ ×1.5"; flags.append("critical")
         if f["level"] >= 10 and sess["round"] % 4 == 0:
-            mult *= 2; tag += " ⚒ Тяжёлый удар ×2"
-        _sess_damage(sess, f, tgt, mult, tag)
+            mult *= 2; tag += " ⚒ Тяжёлый удар ×2"; flags.append("heavy")
+        animation = "critical-slash" if "critical" in flags else ("heavy-slash" if "heavy" in flags else "slash")
+        _sess_damage(sess, f, tgt, mult, tag, animation=animation, flags=flags)
         if tgt["hp"] > 0 and sess["round"] >= D.CHANCES_FROM_ROUND and _roll(sess["chances"]["combo"]):
             sess["chances"]["combo"] /= 2
-            _sess_damage(sess, f, tgt, 1.0, "🔥 КОМБО")
+            _sess_damage(sess, f, tgt, 1.0, "🔥 КОМБО", animation="combo-slash", flags=["combo"])
     # Ход врагов
     for e in [e for e in sess["enemies"] if e["hp"] > 0]:
         if not any(f["hp"] > 0 for f in sess["fighters"]):
@@ -941,6 +966,11 @@ def battle_turn(player: dict, actions: list) -> dict:
         if sess["round"] >= D.CHANCES_FROM_ROUND and _roll(sess["chances"]["dodge"]):
             sess["chances"]["dodge"] /= 2
             sess["log"].append(f"Р{sess['round']}: 💨 {tgt['name']} уклонился от атаки {e['name']}!")
+            sess["events"].append({
+                "kind": "dodge", "animation": "dodge",
+                "attacker": _sess_unit_ref(e), "target": _sess_unit_ref(tgt),
+                "damage": 0, "target_hp": max(0, int(tgt["hp"])), "blocked": False, "flags": [],
+            })
             continue
         _sess_damage(sess, e, tgt, 1.0)
     sess["round"] += 1
