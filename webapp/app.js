@@ -62,6 +62,8 @@ var CHAR_DETAIL_TOKEN = 0;
 var FIGHTER_FILTERS = { query: "", rarity: "all", type: "all", team: "all", affinity: "all" };
 var ADMIN_CHAR_PICKER = null;
 var ADMIN_PROMO_CHAR = "";
+var WORKSHOP_SECTION = "alchemy";
+var WORKSHOP_RENDER_TOKEN = 0;
 
 function charFaceFor(c) {
   if (!c) return "🦸";
@@ -148,7 +150,7 @@ function tryFullscreen() {
 function goMenu()   { TAB = "menu";    render(); }
 function goChars()  { TAB = "chars";   render(); }
 function goShop()   { TAB = "shop";    render(); }
-function goInv()    { TAB = "brew";    render(); }
+function goWorkshop() { WORKSHOP_SECTION = "alchemy"; TAB = "brew"; render(); }
 function goProfile(){ TAB = "profile"; render(); }
 function goAdmin()  { TAB = "admin";   render(); }
 function goBattle() { TAB = "map";     render(); }
@@ -166,7 +168,7 @@ async function renderMap() {
         '<div class="col">' +
           '<button class="sq" onclick="TAB=\'chars\';render()">🎭<span>Персы</span></button>' +
           '<button class="sq" onclick="TAB=\'shop\';render()">🛒<span>Магазин</span></button>' +
-          '<button class="sq" onclick="TAB=\'brew\';render()">🎒<span>Инвентарь</span></button>' +
+          '<button class="sq" onclick="TAB=\'brew\';render()">🛠️<span>Мастерская</span></button>' +
 '<button class="sq" disabled>🛡<span>Клан</span></button>' +
         '</div>' +
         '<div class="center">' +
@@ -976,7 +978,7 @@ function charGear(cid) {
   }).join("");
   openModal('<h3 style="margin-bottom:6px">🎒 ' + esc(c.name) + '</h3>' +
     '<p class="muted" style="margin-bottom:8px">Надето:</p>' + worn +
-    '<p class="muted" style="margin:10px 0 4px">Инвентарь:</p>' +
+    '<p class="muted" style="margin:10px 0 4px">Склад:</p>' +
     (inv || '<p class="muted">Пусто — предметы выпадают в бою и из колод</p>') +
     '<button class="btn" style="margin-top:12px" onclick="closeModal()">Готово</button>');
 }
@@ -1074,25 +1076,90 @@ async function buyPacksTimes(times, opts) {
   showPackRes(chars, dupInfo || null);
 }
 
-/* ── Инвентарь/зелья ── */
+/* ── Мастерская: алхимия и склад ── */
 async function renderBrewing() {
-  var r = await api("/api/brewing");
-  var html = '<div class="panel"><h3>🎒 Инвентарь</h3>';
-  if (r.ok) {
-    (r.potions || []).forEach(function (p) {
-      var cnt = (STATE.potions && STATE.potions[p.id]) || 0;
-      html += '<div class="row"><span>' + esc(p.name) + ' ×' + cnt + '</span>' +
-        '<span><button class="btn small" onclick="brew(\'' + p.id + '\')">⚗️ Сварить</button> ' +
-        (cnt > 0 ? '<button class="btn small" onclick="usePotion(\'' + p.id + '\')">🧪 Использовать</button>' : "") + '</span></div>';
+  var token = ++WORKSHOP_RENDER_TOKEN;
+  var section = WORKSHOP_SECTION === "warehouse" ? "warehouse" : "alchemy";
+  var r = section === "alchemy" ? await api("/api/brewing") : null;
+  if (token !== WORKSHOP_RENDER_TOKEN || TAB !== "brew") return;
+  var html = '<div class="panel workshop-panel"><div class="workshop-heading"><h3>🛠️ Мастерская</h3><p class="muted">Алхимия и снаряжение в одном месте</p></div>' +
+    '<div class="workshop-tabs" role="tablist" aria-label="Разделы мастерской">' +
+      '<button type="button" role="tab" aria-selected="' + (section === "alchemy" ? "true" : "false") + '" class="btn workshop-tab' + (section === "alchemy" ? " on" : "") + '" onclick="setWorkshopSection(&quot;alchemy&quot;)">⚗️ Алхимия</button>' +
+      '<button type="button" role="tab" aria-selected="' + (section === "warehouse" ? "true" : "false") + '" class="btn workshop-tab' + (section === "warehouse" ? " on" : "") + '" onclick="setWorkshopSection(&quot;warehouse&quot;)">📦 Склад</button>' +
+    '</div>' +
+    (section === "alchemy" ? renderWorkshopAlchemy(r) : renderWorkshopWarehouse()) +
+    '</div>';
+  screen.innerHTML = html;
+}
+function setWorkshopSection(section) {
+  WORKSHOP_SECTION = section === "warehouse" ? "warehouse" : "alchemy";
+  renderBrewing();
+}
+function renderWorkshopAlchemy(r) {
+  if (!r || !r.ok) return '<div class="workshop-section"><p class="muted">' + esc((r && r.error) || "Не удалось загрузить алхимию") + '</p></div>';
+  var materials = r.materials || (STATE && STATE.materials) || {};
+  var readyPotions = r.potions_ready || (STATE && STATE.potions) || {};
+  var names = (META && Array.isArray(META.materials)) ? META.materials : Object.keys(materials);
+  var materialCards = names.map(function (name) {
+    return '<div class="workshop-material"><span class="workshop-material-icon">🧪</span><span class="workshop-material-name">' + esc(name) + '</span><b>×' + fmt(materials[name] || 0) + '</b></div>';
+  }).join("");
+  var potionCards = "";
+  (r.potions || []).forEach(function (p) {
+    var count = Number(readyPotions[p.id] || 0);
+    var canBrew = true;
+    var recipe = "";
+    Object.keys(p.materials || {}).forEach(function (name) {
+      var need = Number(p.materials[name] || 0);
+      var have = Number(materials[name] || 0);
+      if (have < need) canBrew = false;
+      recipe += '<span class="workshop-recipe-item' + (have >= need ? " ready" : " missing") + '">' + esc(name) + ' ' + have + '/' + need + '</span>';
     });
-    (r.brews || []).forEach(function (b) {
-      var ready = (b.time_left || 0) <= 0;
-      html += '<div class="row"><span>' + esc(b.potion_name || b.potion_id) + '</span><span>' +
-        (ready ? '<button class="btn small" onclick="claimBrew(' + b.id + ')">✅ Забрать</button>' : '⏳ ' + Math.ceil((b.time_left || 0) / 60) + ' мин') + '</span></div>';
+    potionCards += '<article class="workshop-potion"><div class="workshop-potion-head"><div><h4>' + esc(p.name) + '</h4><span class="workshop-potion-rarity">' + esc(p.rarity || "") + ' · ' + Number(p.minutes || 0) + ' мин</span></div><b class="workshop-potion-count">×' + count + '</b></div>' +
+      '<p class="muted workshop-potion-desc">' + esc(p.desc || "") + '</p>' +
+      '<div class="workshop-recipe">' + (recipe || '<span class="muted">Без ингредиентов</span>') + '</div>' +
+      '<div class="workshop-potion-actions"><button class="btn small" onclick="brew(&quot;' + esc(p.id) + '&quot;)"' + (canBrew ? "" : " disabled") + '>⚗️ Варить</button>' +
+        (count > 0 ? '<button class="btn small" onclick="usePotion(&quot;' + esc(p.id) + '&quot;)">🧪 Использовать</button>' : "") + '</div></article>';
+  });
+  var now = Number(r.now || Math.floor(Date.now() / 1000));
+  var potionNames = {};
+  (r.potions || []).forEach(function (p) { potionNames[p.id] = p.name; });
+  var brewCards = "";
+  (r.brews || []).forEach(function (b) {
+    var secondsLeft = Math.max(0, Number(b.ready_at || 0) - now);
+    var ready = secondsLeft <= 0;
+    var potion = (r.potions || []).filter(function (p) { return p.id === b.potion_id; })[0] || {};
+    var duration = Math.max(1, Number(potion.minutes || 1) * 60);
+    var progress = Math.max(0, Math.min(100, Math.round((duration - secondsLeft) / duration * 100)));
+    brewCards += '<div class="workshop-brew"><div class="workshop-brew-line"><b>' + esc(potionNames[b.potion_id] || b.potion_id) + '</b><span>' +
+      (ready ? '<button class="btn small" onclick="claimBrew(&quot;' + esc(b.id) + '&quot;)">✅ Забрать</button>' : '⏳ ' + Math.ceil(secondsLeft / 60) + ' мин') + '</span></div>' +
+      '<div class="workshop-progress"><i style="width:' + progress + '%"></i></div></div>';
+  });
+  return '<div class="workshop-section">' +
+    '<section class="workshop-block"><div class="workshop-block-head"><div><h4>🧪 Ингредиенты</h4><p class="muted">Запас для приготовления зелий</p></div></div>' +
+      '<div class="workshop-material-grid">' + (materialCards || '<p class="muted">Ингредиентов пока нет</p>') + '</div></section>' +
+    '<section class="workshop-block"><div class="workshop-block-head"><div><h4>⚗️ Рецепты</h4><p class="muted">Нужные компоненты показаны в каждой карточке</p></div></div>' +
+      '<div class="workshop-potion-grid">' + (potionCards || '<p class="muted">Рецептов пока нет</p>') + '</div></section>' +
+    '<section class="workshop-block"><div class="workshop-block-head"><div><h4>⏳ Варка</h4><p class="muted">Здесь появятся готовящиеся зелья</p></div></div>' +
+      (brewCards || '<p class="workshop-empty">Активных варок нет.</p>') + '</section>' +
+    '</div>';
+}
+function renderWorkshopWarehouse() {
+  var items = ((STATE && STATE.items) || []).slice();
+  var slotNames = (META && META.slot_names) || {};
+  var statNames = { hp: "❤️ Здоровье", str: "⚔️ Сила", dmg: "🗡️ Урон", def: "🛡️ Защита", agi: "💨 Ловкость", will: "🔮 Воля" };
+  items.sort(function (a, b) { return Number(b.rarity || 0) - Number(a.rarity || 0); });
+  var cards = items.map(function (item) {
+    var stats = "";
+    Object.keys(statNames).forEach(function (key) {
+      var value = Number(item[key] || 0);
+      if (value) stats += '<span class="workshop-item-stat">' + statNames[key] + ' +' + fmt(value) + '</span>';
     });
-    html += '<p class="muted" style="margin-top:8px">Материалы: ' + IC_DARK + ' ' + fmt((STATE.materials && STATE.materials.dust) || 0) + ' пыли</p>';
-  } else html += '<p class="muted">' + esc(r.error || "") + '</p>';
-  screen.innerHTML = html + '</div>';
+    return '<article class="workshop-item"><div class="workshop-item-head"><div><h4>' + esc(item.name || "Предмет") + '</h4><span>' + esc(slotNames[item.slot] || item.slot || "Снаряжение") + '</span></div><b>★' + Number(item.rarity || 1) + '</b></div>' +
+      '<div class="workshop-item-stats">' + (stats || '<span class="muted">Без бонусных характеристик</span>') + '</div></article>';
+  }).join("");
+  return '<div class="workshop-section"><section class="workshop-block"><div class="workshop-block-head"><div><h4>📦 Склад</h4><p class="muted">Предметы, доступные для экипировки · ' + items.length + '</p></div></div>' +
+    (items.length ? '<div class="workshop-item-grid">' + cards + '</div>' : '<div class="workshop-empty">Склад пуст. Снаряжение появится здесь после получения предметов.</div>') +
+    '</section></div>';
 }
 async function brew(pid) { var r = await api("/api/brew/start", { potion_id: pid }); toast(r.ok ? "Варка началась" : r.error); refresh(); }
 async function claimBrew(bid) { var r = await api("/api/brew/claim", { brew_id: bid }); toast(r.ok ? "Готово!" : r.error); refresh(); }

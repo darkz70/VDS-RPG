@@ -312,7 +312,7 @@ def battle(player: dict, chapter: int, loc_n: int) -> dict:
 
     base_exp = sum(e["exp"] for e in enemies)
     exp_gain = int(base_exp * D.chapter_mult(chapter) * replay * (1 + exp_buff))
-    darkness = int((D.DARKNESS_PER_BOSS if loc["is_boss"] else D.DARKNESS_PER_NORMAL) * (1 + dark_buff))
+    darkness = int(loc["darkness"] * (1 + dark_buff))
     if replay < 1:
         darkness = int(darkness * (0.5 if clears == 1 else 0.25))
 
@@ -995,6 +995,11 @@ def _apply_battle_win(player: dict, sess: dict):
             rewards["scroll"] = True
         rewards["egez"] = 50
         player["egez"] += 50
+    if loc_n == D.LOCS_PER_CHAPTER:
+        chapter_bonus = D.DARKNESS_FIRST_CHAPTER if chapter == 1 else D.DARKNESS_CHAPTER_CLEAR
+        player["darkness"] += chapter_bonus
+        rewards["darkness"] += chapter_bonus
+        rewards["chapter_clear"] = chapter_bonus
     player["darkness"] += darkness
     player["exp"] += exp_gain
     levelups = []

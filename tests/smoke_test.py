@@ -45,8 +45,11 @@ check("лок 1-5: 5 слабых", all(l["mobs"] == ["weak"] * 5 for l in locs1
 check("лок 6-10: 6 слабых + 2 средних", all(l["mobs"] == ["weak"] * 6 + ["medium"] * 2 for l in locs1[5:10]))
 check("лок 11 — босс", locs1[10]["mobs"] == ["boss"])
 check("в главе 1 три босса (11, 23, 35)", [l["n"] for l in locs1 if l["is_boss"]] == [11, 23, 35])
-check("тьма лок1 = 26 213 875", locs1[0]["darkness"] == 26_213_875)
-check("тьма лок19 = 83 267 603", locs1[18]["darkness"] == 83_267_603)
+check("обычная локация дает 100 тьмы", locs1[0]["darkness"] == 100)
+check("босс дает 1500 тьмы", locs1[10]["darkness"] == 1500)
+check("каждая шестая локация дает 100 + 500 бонуса",
+      all(locs1[loc - 1]["darkness"] == 600 for loc in range(6, D.LOCS_PER_CHAPTER + 1, 6)))
+check("награда за локации не растет от номера главы", D.gen_locations(2)[0]["darkness"] == 100)
 locs2 = D.gen_locations(2)
 check("глава 2: первая половина — 3 сильных", locs2[0]["mobs"] == ["strong"] * 3)
 check("глава 2: вторая половина — 5 сильных", locs2[20]["mobs"] == ["strong"] * 5)
@@ -64,6 +67,7 @@ engine.add_character(p, "shadow_seeker")
 p["darkness"] = 10**12
 r = engine.battle(p, 1, 1)
 check("бой на лок 1 проходит", r["ok"] and r["win"])
+check("обычная первая локация награждает 100 тьмы", r["rewards"]["darkness"] == 100)
 check("есть награды", r["rewards"] and r["rewards"]["exp"] > 0 and r["rewards"]["darkness"] > 0)
 r2 = engine.battle(p, 1, 1)
 check("первое перерождение даёт половину опыта", abs(r2["rewards"]["exp"] - r["rewards"]["exp"] / 2) <= 1)
@@ -76,6 +80,9 @@ bc["level"] = 12
 p["level"] = 12
 rb = engine.battle(p, 1, 11)
 check("бой с боссом", rb["ok"] and rb["win"] and rb["rewards"]["exp"] >= 500)
+check("босс награждает 1500 тьмы", rb["rewards"]["darkness"] == 1500)
+r_clear1 = engine.battle(p, 1, 35)
+check("первая глава дает 2600 вместо 1100 за главу", r_clear1["win"] and r_clear1["rewards"].get("chapter_clear") == 2600 and r_clear1["rewards"]["darkness"] == 4100)
 
 # материалы на лок 12 с кд
 p2 = engine.new_player(2, "Зельевар")
@@ -85,6 +92,7 @@ p2["level"] = 12
 p2["team"] = [c2["id"]]
 p2["darkness"] = 10**12
 rm = engine.battle(p2, 1, 12)
+check("каждая шестая локация начисляет 500 бонусных тьмы", rm["rewards"]["darkness"] == 600)
 check("материал падает с локации 12", sum(rm["rewards"]["materials"].values()) == 1)
 rm2 = engine.battle(p2, 1, 12)
 check("кд 30 минут на материалы", sum(rm2["rewards"]["materials"].values()) == 0)
@@ -99,6 +107,9 @@ ok = engine.allocate_point(p3, "crit")
 check("+0.1% к crit", ok["ok"] and abs(p3["chances"]["crit"] - (D.BASE_CHANCES["crit"] + 0.1)) < 1e-9)
 
 # --- character upgrade & scrolls ---
+expected_upgrade_costs = [15, 25, 50, 100, 110, 200, 250, 450, 500, 800, 15, 25, 50, 100, 110, 200, 250, 450, 500, 1000]
+check("стоимость прокачки по уровням совпадает с заданной таблицей",
+      [D.DARKNESS_UPGRADE_COSTS.get(level) for level in range(1, 21)] == expected_upgrade_costs)
 p4 = engine.new_player(4, "Прокачка")
 c = engine.add_character(p4, "light_shadow")  # 7★
 p4["darkness"] = 10**9
@@ -162,6 +173,10 @@ client = app.test_client()
 init = "tg_id=42&first_name=API"
 rv = client.post("/api/auth", json={"initData": init})
 check("API auth (unsafe dev mode)", rv.get_json()["ok"])
+rv = client.post("/api/brewing", json={"initData": init})
+brewing = rv.get_json()
+check("API алхимии отдает рецепты, ингредиенты и варки",
+      brewing.get("ok") and len(brewing.get("potions", [])) == len(D.POTIONS) and brewing.get("materials") is not None and brewing.get("brews") is not None)
 rv = client.post("/api/battle", json={"initData": init, "chapter": 1, "loc": 1})
 j = rv.get_json()
 check("API бой", j["ok"] and j["win"])
@@ -186,6 +201,8 @@ check("API meta сообщает ключ стартового бойца для
       rv.status_code == 200 and rv.get_json().get("start_character") == D.START_CHARACTER)
 rv = client.get("/app/")
 check("мини-апп отдаёт index.html", rv.status_code == 200 and b"telegram-web-app.js" in rv.data)
+check("пункт меню переименован в мастерскую",
+      b"goWorkshop()" in rv.data and "Мастерская".encode("utf-8") in rv.data and "Инвентарь".encode("utf-8") not in rv.data)
 rv = client.get("/app/img/battle/arena.jpg")
 check("фон боевой арены отдаётся из статики", rv.status_code == 200 and rv.mimetype == "image/jpeg")
 rv = client.get("/app/img/battle/fighter.png")
@@ -209,10 +226,13 @@ check("админский выбор персонажа — карусель с 
       rv.status_code == 200 and b"openAdminCharPicker" in rv.data and b"adminCharPickerFilter" in rv.data and b"adminCharPickerMove" in rv.data and b"adminCharPickerKey" in rv.data and b"adminCharPickerWheel" in rv.data)
 check("коллекция бойцов поддерживает поиск, фильтры и клавиши стрелок/Enter",
       rv.status_code == 200 and b"fighterCardKey" in rv.data and b"filterFighters" in rv.data and b"fighter-filter-rarity" in rv.data and b"fighter-filter-affinity" in rv.data and b"fighter-filter-team" in rv.data)
+check("мастерская разделена на алхимию и склад, показывает ингредиенты и вещи",
+      rv.status_code == 200 and b"renderWorkshopAlchemy" in rv.data and b"renderWorkshopWarehouse" in rv.data and b"setWorkshopSection" in rv.data and b"ready_at" in rv.data and b"STATE.items" in rv.data)
 rv = client.get("/app/style.css")
 check("в style.css есть landscape-медиазапрос", rv.status_code == 200 and b"orientation: landscape" in rv.data)
 check("стили коллекции и описания бойцов отдаются", rv.status_code == 200 and b"fighter-hub" in rv.data and b"fighter-description" in rv.data)
 check("стили выборов и фильтров бойцов отдаются", rv.status_code == 200 and b".fighter-filterbar" in rv.data and b".admin-char-picker-controls" in rv.data and b"admin-char-picker-card:focus-visible" in rv.data)
+check("стили мастерской отдаются", rv.status_code == 200 and b".workshop-tabs" in rv.data and b".workshop-material-grid" in rv.data and b".workshop-item-grid" in rv.data)
 check("ник не наезжает на верхние кнопки и валюты",
       rv.status_code == 200 and b"#tb-name" in rv.data and b"text-overflow: ellipsis" in rv.data and b"#topbar > .tb-side:first-child" in rv.data)
 check("низкий мобильный экран использует компактный список без перекрытий",
@@ -293,11 +313,6 @@ b3 = engine.battle(bp, 1, 23)
 check("другой босс 1:23 — свиток снова падает", b3["win"] and b3["rewards"]["scroll"] is True)
 
 print()
-if fails:
-    print("FAILED:", fails)
-    sys.exit(1)
-print("ALL TESTS PASSED ✅")
-
 # --- Пошаговая боёвка ---
 sb = engine.start_battle(bp, 2, 1)
 check("start_battle создаёт сессию", sb["ok"] and sb["battle"]["round"] == 1)
@@ -314,4 +329,27 @@ while bp.get("battle_session") and turns < 45:
 check("пошаговый бой завершился победой", rr["ok"] and rr["battle"]["over"] and rr["battle"]["win"])
 check("попадания изнашивают броню", any(e["armor"] < e["max_armor"] for e in rr["battle"]["enemies"]))
 check("за победу выданы награды", rr.get("rewards") is not None and rr["rewards"]["exp"] > 0)
+check("пошаговый бой начисляет 100 тьмы за обычную локацию", rr.get("rewards", {}).get("darkness") == 100)
 check("сессия очищена после боя", bp.get("battle_session") is None)
+
+# Награды за локи/главы в пошаговом бою должны совпадать с обычным боем.
+p_step6 = engine.new_player(424243, "Бонус-лок")
+sess_step6 = {"chapter": 1, "loc": 6, "enemies": [{"exp": 0}], "exp_buff": 0, "dark_buff": 0}
+engine._apply_battle_win(p_step6, sess_step6)
+check("пошаговый бой начисляет 500 бонуса за каждую шестую локацию",
+      sess_step6["rewards"]["darkness"] == 600)
+p_step_ch1 = engine.new_player(424244, "Глава-1")
+sess_step_ch1 = {"chapter": 1, "loc": 35, "enemies": [{"exp": 0}], "exp_buff": 0, "dark_buff": 0}
+engine._apply_battle_win(p_step_ch1, sess_step_ch1)
+check("пошаговый бой дает 2600 за первую главу, без 1100 сверху",
+      sess_step_ch1["rewards"]["darkness"] == 4100 and sess_step_ch1["rewards"].get("chapter_clear") == 2600)
+p_step_ch2 = engine.new_player(424245, "Глава-2")
+sess_step_ch2 = {"chapter": 2, "loc": 35, "enemies": [{"exp": 0}], "exp_buff": 0, "dark_buff": 0}
+engine._apply_battle_win(p_step_ch2, sess_step_ch2)
+check("пошаговый бой дает 1100 за завершение остальных глав",
+      sess_step_ch2["rewards"]["darkness"] == 2600 and sess_step_ch2["rewards"].get("chapter_clear") == 1100)
+
+if fails:
+    print("FAILED:", fails)
+    sys.exit(1)
+print("ALL TESTS PASSED ✅")

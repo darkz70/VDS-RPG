@@ -171,10 +171,11 @@ THEMES = [
 ]
 
 BOSS_LOCS = {11, 23, 35}  # позиции боссов в каждой главе
-
-# Тьма за локацию (Глава 1, как в ТЗ)
-DARKNESS_CH1_FIRST = 26_213_875    # локации 1-18
-DARKNESS_CH1_SECOND = 83_267_603   # локации 19-35
+DARKNESS_PER_NORMAL = 100
+DARKNESS_PER_BOSS = 1500
+DARKNESS_PER_BONUS = 500
+DARKNESS_CHAPTER_CLEAR = 1100
+DARKNESS_FIRST_CHAPTER = 2600
 MATERIAL_LOCS = {12, 15, 30}       # локации, с которых падают материалы
 
 # Свитки прокачки падают с боссов: 1-й босс главы 4, 2-й босс главы 8, 3-й (и 4-й) босс главы 12
@@ -182,11 +183,11 @@ SCROLL_BOSSES = {4: 1, 8: 2, 12: 3}
 
 
 def darkness_for_loc(chapter: int, loc: int) -> int:
-    if chapter == 1:
-        return DARKNESS_CH1_FIRST if loc <= 18 else DARKNESS_CH1_SECOND
-    mult = chapter_mult(chapter)
-    base = DARKNESS_CH1_FIRST if loc <= 18 else DARKNESS_CH1_SECOND
-    return int(base * mult * (1 + 0.5 * (chapter - 1)))
+    """Награда за саму локацию; бонус главы начисляется отдельно в движке."""
+    darkness = DARKNESS_PER_BOSS if loc in BOSS_LOCS else DARKNESS_PER_NORMAL
+    if loc % 6 == 0:
+        darkness += DARKNESS_PER_BONUS
+    return darkness
 
 
 def gen_locations(chapter: int) -> list[dict]:
@@ -386,11 +387,6 @@ PROFILE_BACKGROUNDS = [
 DARKNESS_UPGRADE_COSTS = {1: 15, 2: 25, 3: 50, 4: 100, 5: 110, 6: 200, 7: 250, 8: 450, 9: 500, 10: 800,
                           11: 15, 12: 25, 13: 50, 14: 100, 15: 110, 16: 200, 17: 250, 18: 450, 19: 500, 20: 1000}
 EVO_COST_DARKNESS = 1500
-DARKNESS_PER_NORMAL = 100
-DARKNESS_PER_BOSS = 1500
-DARKNESS_PER_BONUS = 500
-DARKNESS_CHAPTER_CLEAR = 1100
-DARKNESS_FIRST_CHAPTER = 2600
 RIFTS_PER_DAY = 8
 RIFT_DARKNESS = 250
 RIFT_ALL_SCROLLS = 2
