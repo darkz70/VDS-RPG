@@ -171,10 +171,11 @@ THEMES = [
 ]
 
 BOSS_LOCS = {11, 23, 35}  # позиции боссов в каждой главе
-
-# Тьма за локацию (Глава 1, как в ТЗ)
-DARKNESS_CH1_FIRST = 26_213_875    # локации 1-18
-DARKNESS_CH1_SECOND = 83_267_603   # локации 19-35
+DARKNESS_PER_NORMAL = 100
+DARKNESS_PER_BOSS = 1500
+DARKNESS_PER_BONUS = 500
+DARKNESS_CHAPTER_CLEAR = 1100
+DARKNESS_FIRST_CHAPTER = 2600
 MATERIAL_LOCS = {12, 15, 30}       # локации, с которых падают материалы
 
 # Свитки прокачки падают с боссов: 1-й босс главы 4, 2-й босс главы 8, 3-й (и 4-й) босс главы 12
@@ -182,11 +183,11 @@ SCROLL_BOSSES = {4: 1, 8: 2, 12: 3}
 
 
 def darkness_for_loc(chapter: int, loc: int) -> int:
-    if chapter == 1:
-        return DARKNESS_CH1_FIRST if loc <= 18 else DARKNESS_CH1_SECOND
-    mult = chapter_mult(chapter)
-    base = DARKNESS_CH1_FIRST if loc <= 18 else DARKNESS_CH1_SECOND
-    return int(base * mult * (1 + 0.5 * (chapter - 1)))
+    """Награда за саму локацию; бонус главы начисляется отдельно в движке."""
+    darkness = DARKNESS_PER_BOSS if loc in BOSS_LOCS else DARKNESS_PER_NORMAL
+    if loc % 6 == 0:
+        darkness += DARKNESS_PER_BONUS
+    return darkness
 
 
 def gen_locations(chapter: int) -> list[dict]:
@@ -329,13 +330,20 @@ CHANCES_FROM_ROUND = 4
 # Ранговый бой
 # ---------------------------------------------------------------------------
 RANKS = [
-    {"key": "wood",     "name": "Деревянный",        "img": "/app/img/ranks/wood.png",     "group": "Начальная",        "min": 0},
-    {"key": "stone",    "name": "Каменный",          "img": "/app/img/ranks/stone.png",    "group": "Начальная",        "min": 250},
-    {"key": "iron",     "name": "Железный",          "img": "/app/img/ranks/iron.png",     "group": "Начальная",        "min": 700},
-    {"key": "gold",     "name": "Золотой",           "img": "/app/img/ranks/gold.png",     "group": "Продвинутая",      "min": 1500},
-    {"key": "diamond",  "name": "Алмазный",          "img": "/app/img/ranks/diamond.png",  "group": "Продвинутая",      "min": 2500},
-    {"key": "emerald",  "name": "Изумрудный",        "img": "/app/img/ranks/emerald.png",  "group": "Продвинутая",      "min": 4000},
-    {"key": "pro",      "name": "Профессиональный",  "img": "/app/img/ranks/pro.png",      "group": "Профессиональный", "min": 5000},
+    {"key": "wood",     "name": "Деревянный",        "img": "/app/img/ranks/wood.png",     "group": "Начальная",        "min": 0,
+     "marks": [(0, 20), (20, 50), (50, 100), (100, 150), (150, 250)]},
+    {"key": "stone",    "name": "Каменный",          "img": "/app/img/ranks/stone.png",    "group": "Начальная",        "min": 250,
+     "marks": [(250, 300), (300, 350), (350, 500), (500, 600), (600, 700)]},
+    {"key": "iron",     "name": "Железный",          "img": "/app/img/ranks/iron.png",     "group": "Начальная",        "min": 700,
+     "marks": [(700, 800), (800, 900), (900, 1100), (1100, 1300), (1300, 1500)]},
+    {"key": "gold",     "name": "Золотой",           "img": "/app/img/ranks/gold.png",     "group": "Продвинутая",      "min": 1500,
+     "marks": [(1500, 1600), (1600, 1800), (1800, 2000), (2000, 2200), (2200, 2500)]},
+    {"key": "diamond",  "name": "Алмазный",          "img": "/app/img/ranks/diamond.png",  "group": "Продвинутая",      "min": 2500,
+     "marks": [(2500, 2600), (2600, 2800), (2800, 3500), (3500, 3800), (3800, 4000)]},
+    {"key": "emerald",  "name": "Изумрудный",        "img": "/app/img/ranks/emerald.png",  "group": "Продвинутая",      "min": 4000,
+     "marks": [(4000, 4200), (4200, 4400), (4400, 4600), (4600, 4800), (4800, 5000)]},
+    {"key": "pro",      "name": "Профессиональный",  "img": "/app/img/ranks/pro.png",      "group": "Профессиональный", "min": 5000,
+     "marks": []},
 ]
 RANK_START_MMR = 0
 
@@ -379,11 +387,6 @@ PROFILE_BACKGROUNDS = [
 DARKNESS_UPGRADE_COSTS = {1: 15, 2: 25, 3: 50, 4: 100, 5: 110, 6: 200, 7: 250, 8: 450, 9: 500, 10: 800,
                           11: 15, 12: 25, 13: 50, 14: 100, 15: 110, 16: 200, 17: 250, 18: 450, 19: 500, 20: 1000}
 EVO_COST_DARKNESS = 1500
-DARKNESS_PER_NORMAL = 100
-DARKNESS_PER_BOSS = 1500
-DARKNESS_PER_BONUS = 500
-DARKNESS_CHAPTER_CLEAR = 1100
-DARKNESS_FIRST_CHAPTER = 2600
 RIFTS_PER_DAY = 8
 RIFT_DARKNESS = 250
 RIFT_ALL_SCROLLS = 2

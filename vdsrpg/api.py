@@ -793,7 +793,8 @@ def api_meta():
     return jsonify({
         "ok": True,
         "aff_cycles": D.AFF_CYCLES, "cycle_names": D.CYCLE_NAMES, "meta_cycle": D.META_CYCLE,
-        "characters": D.CHARACTERS, "milestones": D.MILESTONES, "slot_names": D.SLOT_NAMES,
+        "characters": D.CHARACTERS, "start_character": D.START_CHARACTER,
+        "milestones": D.MILESTONES, "slot_names": D.SLOT_NAMES,
         "chances": D.BASE_CHANCES, "chance_names": D.CHANCE_NAMES,
         "pack_cost": D.PACK_COST, "materials": D.MATERIALS,
         "chances_from_round": D.CHANCES_FROM_ROUND,
