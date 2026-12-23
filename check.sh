@@ -11,13 +11,13 @@ bad()  { echo "FAIL - $1"; FAIL=$((FAIL+1)); }
 
 echo "== VDS RPG : Между Мирами — проверка =="
 
-# 1. Файлы на месте
-for f in wsgi.py requirements.txt vdsrpg/api.py vdsrpg/bot.py vdsrpg/engine.py vdsrpg/data.py vdsrpg/config.py vdsrpg/security.py vdsrpg/store.py vdsrpg/tgapi.py webapp/index.html webapp/app.js webapp/icons.js webapp/style.css; do
+# 1. Файлы приложения и разделённые пакеты
+for f in main.py wsgi.py run_local.py requirements.txt vdsrpg/api.py vdsrpg/bot.py vdsrpg/data.py vdsrpg/config.py vdsrpg/security.py vdsrpg/store.py vdsrpg/tgapi.py vdsrpg/engine/__init__.py vdsrpg/routes/__init__.py vdsrpg/routes/core.py webapp/index.html webapp/app.js webapp/icons.js webapp/style.css; do
   [ -f "$f" ] && ok "файл $f" || bad "нет файла $f"
 done
 
-# 2. Синтаксис Python
-if python3 -m py_compile vdsrpg/*.py wsgi.py run_local.py 2>/dev/null; then ok "синтаксис Python"; else bad "синтаксис Python"; fi
+# 2. Синтаксис Python, включая подпакеты
+if python3 -m compileall -q vdsrpg tests wsgi.py run_local.py main.py; then ok "синтаксис Python"; else bad "синтаксис Python"; fi
 
 # 3. Синтаксис JS (только проверка, НЕ запуск — window есть только в браузере)
 if command -v node >/dev/null 2>&1; then

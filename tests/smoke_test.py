@@ -10,7 +10,7 @@ os.environ.setdefault("DB_PATH", os.path.join(os.path.dirname(os.path.dirname(os
 if os.path.exists(os.environ["DB_PATH"]):
     os.remove(os.environ["DB_PATH"])
 
-from vdsrpg import engine, data as D
+from vdsrpg import bot, config, engine, data as D, tgapi
 from vdsrpg.api import app
 from vdsrpg.store import get_player, save_player
 
@@ -235,6 +235,49 @@ client = app.test_client()
 init = "tg_id=42&first_name=API"
 rv = client.post("/api/auth", json={"initData": init})
 check("API auth (unsafe dev mode)", rv.get_json()["ok"])
+
+# Telegram main menu: exercise send/edit paths without making network calls.
+bot_calls = {"sent": [], "edited": [], "answered": [], "menu": []}
+_original_token = config.BOT_TOKEN
+_original_tgapi = {name: getattr(tgapi, name) for name in ("send_message", "edit_message", "answer_callback", "set_chat_menu_button")}
+try:
+    config.BOT_TOKEN = "test-token"
+    tgapi.send_message = lambda *args, **kwargs: bot_calls["sent"].append((args, kwargs))
+    tgapi.edit_message = lambda *args, **kwargs: bot_calls["edited"].append((args, kwargs))
+    tgapi.answer_callback = lambda *args, **kwargs: bot_calls["answered"].append((args, kwargs))
+    tgapi.set_chat_menu_button = lambda *args, **kwargs: bot_calls["menu"].append((args, kwargs))
+    bot.handle_update({"message": {"message_id": 1, "chat": {"id": 50, "type": "private"},
+                        "from": {"id": 50, "first_name": "BotTester"}, "text": "/start"}})
+    bot.handle_update({"callback_query": {"id": "cb-1", "data": "profile", "from": {"id": 50, "first_name": "BotTester"},
+                        "message": {"message_id": 2, "chat": {"id": 50, "type": "private"}}}})
+finally:
+    config.BOT_TOKEN = _original_token
+    for name, fn in _original_tgapi.items():
+        setattr(tgapi, name, fn)
+check("бот показывает главное меню и кнопку запуска", len(bot_calls["sent"]) == 1 and "VDS RPG" in bot_calls["sent"][0][0][2] and bool(bot_calls["menu"]))
+check("бот переключает профиль в том же сообщении по callback", len(bot_calls["edited"]) == 1 and "Уровень" in bot_calls["edited"][0][0][3] and len(bot_calls["answered"]) == 1)
+check("команды бота включают переход к отряду", any(item["command"] == "team" for item in bot.COMMANDS))
+
+_setup_config = {name: getattr(config, name) for name in ("BOT_TOKEN", "PUBLIC_URL", "SETUP_SECRET")}
+_setup_tgapi = {name: getattr(tgapi, name) for name in ("set_webhook", "set_my_commands", "get_me")}
+_setup_calls = {}
+try:
+    config.BOT_TOKEN, config.PUBLIC_URL, config.SETUP_SECRET = "test-token", "https://example.invalid", "setup-test"
+    tgapi.set_webhook = lambda token, url: _setup_calls.update(webhook=(token, url))
+    tgapi.set_my_commands = lambda token, commands: _setup_calls.update(commands=(token, commands))
+    tgapi.get_me = lambda token: {"username": "test_bot"}
+    setup_response = client.get("/setup?secret=setup-test")
+    setup_bad_secret = client.get("/setup?secret=wrong")
+finally:
+    for name, value in _setup_config.items():
+        setattr(config, name, value)
+    for name, fn in _setup_tgapi.items():
+        setattr(tgapi, name, fn)
+check("setup регистрирует webhook и актуальные команды бота", setup_response.status_code == 200 and
+      _setup_calls.get("webhook") == ("test-token", "https://example.invalid/webhook") and
+      _setup_calls.get("commands") == ("test-token", bot.COMMANDS))
+check("setup требует секрет", setup_bad_secret.status_code == 403)
+
 cutscene_init = "tg_id=44&first_name=Cutscene"
 cutscene_start = client.post("/api/battle/start", json={"initData": cutscene_init, "chapter": 1, "loc": 1}).get_json()
 cutscene_turn = {}
@@ -342,9 +385,19 @@ check("health", rv.get_json()["ok"])
 rv = client.get("/api/meta")
 check("API meta сообщает ключ стартового бойца для счётчика коллекции",
       rv.status_code == 200 and rv.get_json().get("start_character") == D.START_CHARACTER)
+legacy_profile_init = "tg_id=49&first_name=LegacyProfile"
+legacy_profile = client.post("/api/profile/customize", json={"initData": legacy_profile_init, "icon": "🔥"}).get_json()
+check("API мигрирует и принимает профильные emoji от старых клиентов",
+      legacy_profile.get("ok") and legacy_profile.get("profile", {}).get("icon") == "[[fire]]")
+invalid_profile = client.post("/api/profile/customize", json={"initData": legacy_profile_init, "icon": "not-an-icon"})
+check("API отклоняет неизвестные профильные иконки", invalid_profile.status_code == 400)
+check("старые сохранённые профили мигрируют на локальные SVG-маркеры",
+      engine._profile_view({"icon": "🌒"}).get("icon") == "[[moon]]")
 rv = client.get("/app/")
 check("мини-апп отдаёт index.html", rv.status_code == 200 and b"telegram-web-app.js" in rv.data)
-check("index подключает локальный набор SVG-иконок", rv.status_code == 200 and b"/app/icons.js?" in rv.data)
+check("index подключает локальный набор SVG-иконок", rv.status_code == 200 and b"/app/icons.js?v=20261107j" in rv.data)
+check("редизайн подключает фирменные шрифты и обновляет кэш ресурсов",
+      b"family=Onest" in rv.data and b"family=Unbounded" in rv.data and b"style.css?v=20261107j" in rv.data and b"app.js?v=20261107j" in rv.data)
 check("пункт меню переименован в мастерскую",
       b"goWorkshop()" in rv.data and "Мастерская".encode("utf-8") in rv.data and "Инвентарь".encode("utf-8") not in rv.data)
 rv = client.get("/app/img/battle/arena.jpg")
@@ -358,10 +411,9 @@ check("главное меню использует новую hub-компон�
       rv.status_code == 200 and b'class="hub"' in rv.data and b"hub-stage" in rv.data and b"hub-play" in rv.data)
 profile_icons_match = re.search(rb"var PROFILE_ICONS = (\[[^\n;]+\]);", rv.data)
 profile_icons = json.loads(profile_icons_match.group(1).decode("utf-8")) if profile_icons_match else []
-profile_markers_match = re.search(rb"var PROFILE_ICON_MARKERS = (\[[^\n;]+\]);", rv.data)
-profile_markers = json.loads(profile_markers_match.group(1).decode("utf-8")) if profile_markers_match else []
-check("иконки профиля сохраняют значения, совместимые с API", profile_icons == D.PROFILE_ICONS)
-check("на каждый профильный SVG-маркер есть значение API", len(profile_markers) == len(profile_icons))
+profile_markers = [icon[2:-2] for icon in profile_icons if icon.startswith("[[") and icon.endswith("]]")]
+check("иконки профиля напрямую совместимы с API", profile_icons == D.PROFILE_ICONS)
+check("иконки профиля отрисовываются локальными SVG-маркерами", len(profile_markers) == len(profile_icons) and b"profileIconMarkup" not in rv.data and b"PROFILE_ICON_MARKERS" not in rv.data)
 check("Telegram safe inset учитывает ширину экрана для имени игрока",
       rv.status_code == 200 and b"sideInset" in rv.data and b"window.innerWidth * 0.15" in rv.data)
 check("экран бойцов содержит описание и прокачку",
@@ -394,6 +446,8 @@ rv = client.get("/app/style.css")
 check("в style.css есть landscape-медиазапрос", rv.status_code == 200 and b"orientation: landscape" in rv.data)
 check("в style.css есть новый интерфейс главного меню",
       rv.status_code == 200 and b".hub {" in rv.data and b".hub-play" in rv.data and b"#menu_overlay .m-list" in rv.data)
+check("редизайн применяет единый геометрический стиль к игровым экранам",
+      rv.status_code == 200 and b".panel { border-top:3px solid var(--rift); }" in rv.data and b".pf-icon.on" in rv.data)
 check("стили разломов и источников врагов доступны", rv.status_code == 200 and b".rift-step" in rv.data and b".battle-unit-source" in rv.data)
 check("стили коллекции и описания бойцов отдаются", rv.status_code == 200 and b"fighter-hub" in rv.data and b"fighter-description" in rv.data)
 check("стили выборов и фильтров бойцов отдаются", rv.status_code == 200 and b".fighter-filterbar" in rv.data and b".admin-char-picker-controls" in rv.data and b"admin-char-picker-card:focus-visible" in rv.data)

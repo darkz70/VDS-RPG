@@ -1,95 +1,113 @@
-"""Логика Telegram-бота (webhook-режим, подходит для shared-хостинга вроде bothost.ru)."""
+"""Телеграм-бот (webhook): одно сообщение-меню с кнопками, разделы переключаются на месте."""
+import html
 import logging
 
-from . import config, tgapi
+from . import config, engine, tgapi
 from .store import get_player, save_player
-from . import engine
 
 logger = logging.getLogger("vdsrpg.bot")
 
-WELCOME = (
-    "🌑 <b>VDS RPG : Между Мирами</b> 🌑\n\n"
-    "Мы — существа Тени. У нас нет формы, но мы подражаем другим... и их силе.\n\n"
-    "Нажми кнопку ниже и открой мини-апп, чтобы отправиться в приключение: "
-    "сражайся на 35 локациях каждой главы, собирай команду теней, вари зелья и открывай колоды.\n\n"
-    "📱 Игра рассчитана на <b>горизонтальный экран</b> — мини-апп сама попросит повернуть устройство.\n\n"
-    "Команды бота:\n"
-    "/start — приветствие и кнопка игры\n"
-    "/profile — краткий профиль игрока\n"
-    "/admin — админ-панель (только для администраторов)\n"
-    "/help — помощь"
-)
+COMMANDS = [
+    {"command": "start", "description": "Главное меню"},
+    {"command": "profile", "description": "Мой профиль"},
+    {"command": "team", "description": "Мой отряд"},
+    {"command": "help", "description": "Как играть"},
+    {"command": "admin", "description": "Админ-панель"},
+]
 
 
-def webapp_button():
-    return {
-        "inline_keyboard": [[
-            {"text": "🎮 Открыть VDS RPG", "web_app": {"url": config.WEBAPP_URL}}
-        ]]
-    }
+def keyboard(page, is_admin=False):
+    play = [{"text": "Играть", "web_app": {"url": config.WEBAPP_URL}}]
+    if page != "home":
+        return {"inline_keyboard": [play, [{"text": "Назад в меню", "callback_data": "home"}]]}
+    rows = [play,
+            [{"text": "Профиль", "callback_data": "profile"}, {"text": "Отряд", "callback_data": "team"}],
+            [{"text": "Как играть", "callback_data": "help"}]]
+    if is_admin:
+        rows.append([{"text": "Админ-панель", "callback_data": "admin"}])
+    return {"inline_keyboard": rows}
+
+
+def ensure_player(tg_id, name):
+    p = get_player(config.DB_PATH, tg_id)
+    if p is None:
+        p = engine.new_player(tg_id, name)
+        engine.add_character(p, "shadow_seeker")
+        save_player(config.DB_PATH, tg_id, p)
+    return p
+
+
+def page_text(page, tg_id, name):
+    if page == "help":
+        return ("<b>Как играть</b>\n\nСобирайте отряд теней, проходите локации по главам, "
+                "варите зелья и открывайте колоды.\nИгра идёт в горизонтальном положении экрана.")
+    if page == "admin":
+        if tg_id not in config.ADMIN_IDS:
+            return "Этот раздел только для администраторов."
+        return "<b>Админ-панель</b>\n\nОткройте игру и перейдите в раздел «Админка»."
+    if page == "home":
+        return "<b>VDS RPG: Между Мирами</b>\n\nМы существа Тени. Своей формы у нас нет, но мы берём чужую силу."
+    st = engine.public_state(ensure_player(tg_id, name))
+    who = html.escape(st["name"])
+    if page == "team":
+        ids = st["team"]
+        lines = [f"{html.escape(c['name'])}, уровень {c['level']}" for c in st["characters"] if c["id"] in ids]
+        return f"<b>Отряд {len(ids)} из {st['team_size']}</b>\n\n" + ("\n".join(lines) or "Пока пусто. Выберите бойцов в игре.")
+    ch = st["chances"]
+    return (f"<b>{who}</b>\n"
+            f"Уровень {st['level']}, опыт {st['exp']} из {st['exp_needed']}\n\n"
+            f"<pre>Здоровье    {st['hp']}/{st['max_hp']}\n"
+            f"Тьма        {st['darkness']}\n"
+            f"Э Gez       {st['egez']}\n"
+            f"Свитки      {st['scrolls']}\n\n"
+            f"Крит        {ch['crit']:.1f}%\n"
+            f"Уклонение   {ch['dodge']:.1f}%\n"
+            f"Комбо       {ch['combo']:.1f}%\n"
+            f"Подавление  {ch['suppression']:.1f}%</pre>")
 
 
 def handle_update(update: dict) -> None:
     token = config.BOT_TOKEN
     if not token:
-        logger.warning("BOT_TOKEN не задан — обновление от Telegram игнорируется: %s", str(update)[:200])
+        logger.warning("BOT_TOKEN не задан, обновление пропущено")
         return
-    message = update.get("message") or update.get("edited_message")
     callback = update.get("callback_query")
+    message = callback.get("message") if callback else (update.get("message") or update.get("edited_message"))
     if callback:
         try:
             tgapi.answer_callback(token, callback["id"])
         except tgapi.TgApiError:
             pass
-        return
     if not message:
         return
-    chat_id = message["chat"]["id"]
-    user = message.get("from", {})
-    tg_id = user.get("id", chat_id)
-    text = (message.get("text") or "").strip()
+    chat = message["chat"]
+    # кнопки web_app работают только в личном чате
+    if chat.get("type", "private") != "private":
+        return
+    user = (callback or message).get("from", {})
+    tg_id = user.get("id", chat["id"])
     name = user.get("first_name") or user.get("username") or "Тень"
 
-    if text.startswith("/start"):
-        tgapi.send_message(token, chat_id, WELCOME, reply_markup=webapp_button())
-        p = get_player(config.DB_PATH, tg_id)
-        if p is None:
-            p = engine.new_player(tg_id, name)
-            engine.add_character(p, "shadow_seeker")
-            save_player(config.DB_PATH, tg_id, p)
-        try:
-            tgapi.set_chat_menu_button(token, chat_id=chat_id, text="🎮 Играть", webapp_url=config.WEBAPP_URL)
-        except tgapi.TgApiError:
-            pass
-    elif text.startswith("/profile"):
-        p = get_player(config.DB_PATH, tg_id)
-        if p is None:
-            tgapi.send_message(token, chat_id, "Ты ещё не начал игру. Нажми /start и открой мини-апп 🎮")
-            return
-        st = engine.public_state(p)
-        txt = (
-            f"👤 <b>{st['name']}</b>\n"
-            f"⭐ Уровень: {st['level']} ({st['exp']}/{st['exp_needed']} опыта)\n"
-            f"❤️ HP: {st['hp']}/{st['max_hp']}\n"
-            f"🌑 Тьма: {st['darkness']:,}\n"
-            f"🃏 Э Gez: {st['egez']}\n"
-            f"📜 Свитков: {st['scrolls']}\n"
-            f"🎯 Команда: {len(st['team'])}/{st['team_size']}\n"
-            f"⚡ Шансы: crit {st['chances']['crit']:.1f}% | уклон {st['chances']['dodge']:.1f}% | "
-            f"комбо {st['chances']['combo']:.1f}% | эге {st['chances']['suppression']:.1f}%"
-        )
-        tgapi.send_message(token, chat_id, txt, reply_markup=webapp_button())
-    elif text.startswith("/admin"):
-        if tg_id not in config.ADMIN_IDS:
-            tgapi.send_message(token, chat_id, "⛔ Эта команда только для администраторов.")
-            return
-        tgapi.send_message(
-            token, chat_id,
-            "🛠 <b>Админ-панель</b> открывается в мини-аппе: вкладка «🛠 Админка» (видна только тебе).\n"
-            "Там: список игроков, выдача ресурсов, просмотр профиля, рассылка сообщений.",
-            reply_markup=webapp_button())
-    elif text.startswith("/help"):
-        tgapi.send_message(token, chat_id, WELCOME, reply_markup=webapp_button())
+    if callback:
+        page = callback.get("data")
     else:
-        tgapi.send_message(token, chat_id, "Используй /start, чтобы открыть игру 🎮",
-                           reply_markup=webapp_button())
+        words = (message.get("text") or "").split()
+        page = words[0].lstrip("/").split("@")[0] if words else "home"
+    if page not in ("home", "profile", "team", "help", "admin"):
+        if page == "start":
+            ensure_player(tg_id, name)
+            try:
+                tgapi.set_chat_menu_button(token, chat_id=chat["id"], text="Играть", webapp_url=config.WEBAPP_URL)
+            except tgapi.TgApiError:
+                pass
+        page = "home"
+
+    text = page_text(page, tg_id, name)
+    markup = keyboard(page, tg_id in config.ADMIN_IDS)
+    if callback:
+        try:
+            tgapi.edit_message(token, chat["id"], message["message_id"], text, markup)
+        except tgapi.TgApiError as e:
+            logger.info("Сообщение не изменено: %s", e)
+    else:
+        tgapi.send_message(token, chat["id"], text, reply_markup=markup)

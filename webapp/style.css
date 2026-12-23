@@ -963,3 +963,55 @@ img.ic { width: 1.4em; height: 1.4em; vertical-align: -0.3em; border-radius: 4px
 #menu_overlay .m-btn .gl { width:28px; height:28px; color:var(--rift); }
 #menu_overlay .m-go { grid-column:1/-1; background:var(--ember) !important; color:var(--ink); }
 #menu_overlay .m-go .gl { color:var(--ink); }
+
+/* ===== Единый стиль всех экранов ===== */
+:root { --bg:radial-gradient(120% 90% at 50% 0%,#2a1f52,#120d22 70%); --panel:#1b1436; --panel2:#251b49; --line:#3a2d6b; --line2:#5b46a8; --text:#ece8ff; --muted:#a99ecb; --accent:#ffb454; --btnbg:#33256a; --cut-s:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px); }
+body { font-family:Onest,system-ui,sans-serif; }
+h3,h4,.hub-name,.hub-play,.tb-name,.battle-title { font-family:Unbounded,Onest,system-ui,sans-serif; letter-spacing:0; }
+/* каркас */
+#topbar { background:var(--ink); border-bottom:2px solid var(--line); }
+.tb-chip,.tb-chip.star,.tb-chip.dark,.tb-chip.egez { background:var(--slate); border:0; border-radius:0; clip-path:var(--cut-s); box-shadow:none; }
+.tb-chip.star { color:var(--ember); }
+.panel,.card,.workshop-block,.workshop-item,.workshop-potion,.workshop-recipe,.workshop-brew { border:0; border-radius:0; clip-path:var(--cut); background:var(--panel); box-shadow:none; }
+.panel { border-top:3px solid var(--rift); }
+.panel .panel,.panel .card,.workshop-block .workshop-item,.workshop-block .workshop-potion,.workshop-block .workshop-recipe { background:var(--panel2); }
+/* кнопки и поля */
+.btn,.battle-action,.fighter-card-team,.workshop-tab,.rank-row,.tag,.m-close { border:0; border-radius:0; clip-path:var(--cut-s); box-shadow:none; text-shadow:none; }
+.btn,.battle-action,.fighter-card-team,.workshop-tab { background:var(--btnbg); color:var(--text); }
+.btn:active:not([disabled]),.battle-action:active:not([disabled]) { filter:brightness(1.3); transform:translateY(1px); }
+.btn.btn-play,.battle-controls .btn-play { background:var(--ember); color:var(--ink); font-weight:900; }
+.btn.on,.workshop-tab.active,.workshop-tab.on { background:var(--rift); outline:0; color:#fff; }
+.btn:focus-visible,.battle-action:focus-visible,.pf-icon:focus-visible { outline:2px solid var(--ember); outline-offset:-3px; }
+input,select,textarea { background:var(--ink) !important; color:var(--text) !important; border:0 !important; border-bottom:2px solid var(--line2) !important; border-radius:0 !important; }
+/* карта: этапы пути */
+.locgrid { gap:10px; }
+.loc { border:0; border-radius:0; clip-path:var(--cut); background:var(--panel2); border-bottom:4px solid var(--line2); }
+.loc.done { border-color:var(--good); }
+.loc.next { border-color:var(--ember); background:#3a2a4f; }
+/* ранкед и разломы */
+.rank-row { background:var(--panel2); margin-bottom:4px; }
+.rank-row.on { background:linear-gradient(90deg,var(--ember) 0 4px,#3a2a4f 4px); }
+.rank-mark { border-radius:0; transform:rotate(45deg); }
+.rift-step { border:0; border-radius:0; clip-path:var(--cut-s); background:var(--panel2); }
+/* бойцы */
+.fighter-card,.fighter-detail,.fighter-detail-panel { border-radius:0; clip-path:var(--cut); }
+.fighter-card { border-width:0 0 4px; box-shadow:none; }
+.fighter-card.selected { box-shadow:inset 0 0 0 3px var(--ember); }
+.fighter-card-art,.ch-card .face,.card .face { color:var(--moon); }
+.bs-chip,.bs-stat,.battle-meter,.battle-log,.workshop-material { border-radius:0; clip-path:var(--cut-s); }
+/* цвета значков по смыслу */
+.gl-fire,.gl-heart,.gl-blood { color:#ff7a6b; } .gl-ice,.gl-wind { color:#7fd6ff; } .gl-leaf,.gl-ok { color:#6ee7a0; }
+.gl-bolt,.gl-spark,.gl-crown,.gl-trophy { color:#ffd166; } .gl-void,.gl-rift,.gl-orb,.gl-chaos { color:#b39bff; }
+.btn-play .gl,.hub-play .gl { color:inherit; }
+/* бой */
+.battle-unit .battle-figure { filter:drop-shadow(0 6px 4px rgba(0,0,0,.6)); }
+.battle-monster .gl,.battle-hero-face .gl,.fighter-emoji .gl,.pf-face .gl { width:1em; height:1em; }
+/* профиль */
+.pf-head { border-radius:0; clip-path:var(--cut); }
+.pf-icon { border:0; border-radius:0; clip-path:var(--cut-s); background:var(--panel2); color:var(--moon); }
+.pf-icon.on { outline:0; background:var(--rift); }
+/* окна и уведомления */
+#modal .m-box { border:0; border-radius:0; clip-path:var(--cut); background:var(--panel); border-top:3px solid var(--rift); }
+#toast { border:0; border-radius:0; clip-path:var(--cut-s); background:var(--moon); color:var(--ink); font-weight:700; }
+.loading,.fighter-detail-loading { color:var(--muted); }
+@media (prefers-reduced-motion:reduce) { .btn,.hub button { transition:none; transform:none !important; } }
