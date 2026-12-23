@@ -10,6 +10,7 @@ if os.path.exists(os.environ["DB_PATH"]):
 
 from vdsrpg import engine, data as D
 from vdsrpg.api import app
+from vdsrpg.store import get_player, save_player
 
 fails = []
 
@@ -167,6 +168,59 @@ r = engine.equip(p7, c7["id"], item["id"])
 check("экипировка работает", r["ok"] and len(p7["items"]) == 4)
 check("публичная карточка бойца содержит поле описания", "desc" in engine.public_character(c7, p7))
 
+# --- rift encounters ---
+rift_player = engine.new_player(70, "Разлом")
+engine.add_character(rift_player, "shadow_seeker")
+check("новому игроку доступна только первая глава для разломов", engine.unlocked_chapters(rift_player) == [1])
+rift_player["progress"][f"1:{D.LOCS_PER_CHAPTER}"] = 1
+check("после босса главы 1 для разломов открыты главы 1 и 2", engine.unlocked_chapters(rift_player) == [1, 2])
+rift_start = engine.start_rift_battle(rift_player)
+rift_battle = rift_start.get("battle", {})
+rift_enemies = rift_battle.get("enemies", [])
+rift_sources = [(e.get("source_chapter"), e.get("source_loc")) for e in rift_enemies]
+check("разлом запускает пошаговый бой с тремя врагами", rift_start.get("ok") and rift_battle.get("mode") == "rift" and len(rift_enemies) == 3)
+check("враги разлома взяты из разных локаций открытых глав", len(set(rift_sources)) == 3 and {1, 2}.issubset({ch for ch, _ in rift_sources}) and all(ch in [1, 2] for ch, _ in rift_sources))
+rift_resume = engine.start_rift_battle(rift_player)
+check("активный бой в разломе можно возобновить", rift_resume.get("ok") and rift_resume.get("resumed") is True and len(rift_resume.get("battle", {}).get("enemies", [])) == 3)
+rift_pending_before = [(e.get("source_chapter"), e.get("source_loc"), e.get("mtype")) for e in rift_enemies]
+rift_player["battle_session"]["fighters"][0]["hp"] = 0
+rift_loss = engine.battle_turn(rift_player, [])
+check("поражение не тратит разлом и сохраняет ту же встречу", rift_loss.get("battle", {}).get("win") is False and rift_player["rifts"]["closed"] == 0 and rift_player["rifts"].get("pending"))
+rift_retry = engine.start_rift_battle(rift_player)
+retry_enemies = rift_retry.get("battle", {}).get("enemies", [])
+check("после поражения можно повторить тот же состав врагов", [(e.get("source_chapter"), e.get("source_loc"), e.get("mtype")) for e in retry_enemies] == rift_pending_before)
+
+def win_rift_quickly(player):
+    result = None
+    for _ in range(4):
+        sess = player.get("battle_session")
+        if not sess:
+            break
+        fighter = sess["fighters"][0]
+        fighter["hp"] = 10**9
+        fighter["stats"]["str"] = 10**6
+        fighter["stats"]["will"] = 10**6
+        target = next((e for e in sess["enemies"] if e["hp"] > 0), None)
+        if not target:
+            break
+        result = engine.battle_turn(player, [{"char_id": fighter["char_id"], "type": "attack", "target": target["idx"]}])
+    return result
+
+rift_progress_before = dict(rift_player["progress"])
+rift_darkness_before = rift_player["darkness"]
+rift_win = win_rift_quickly(rift_player)
+check("победа закрывает разлом за 250 тьмы без изменения кампании",
+      rift_win and rift_win.get("battle", {}).get("win") is True and rift_player["rifts"]["closed"] == 1 and
+      rift_player["darkness"] == rift_darkness_before + D.RIFT_DARKNESS and rift_player["progress"] == rift_progress_before)
+rift_player["rifts"]["closed"] = D.RIFTS_PER_DAY - 1
+rift_player["scrolls"] = 0
+rift_start_last = engine.start_rift_battle(rift_player)
+rift_last = win_rift_quickly(rift_player)
+check("последняя из восьми побед выдаёт два свитка прокачки",
+      rift_start_last.get("ok") and rift_last and rift_last.get("battle", {}).get("win") is True and
+      rift_player["rifts"]["closed"] == D.RIFTS_PER_DAY and rift_player["scrolls"] == D.RIFT_ALL_SCROLLS)
+check("после восьми побед нельзя начать девятый разлом", not engine.start_rift_battle(rift_player).get("ok"))
+
 # --- API через тестовый клиент ---
 app.config["TESTING"] = True
 client = app.test_client()
@@ -206,6 +260,67 @@ locs1 = rv.get_json()["chapters"][0]["locations"]
 check("API campaign: лок 1 открыт, лок 2 закрыт", locs1[0]["locked"] is False and locs1[1]["locked"] is True)
 rv = client.post("/api/battle", json={"initData": lock_init, "chapter": 1, "loc": 2})
 check("API: бой на закрытой локации 2 отклонён", rv.get_json()["ok"] is False)
+rift_api_init = "tg_id=47&first_name=RiftAPI"
+rift_status = client.post("/api/rifts/status", json={"initData": rift_api_init}).get_json()
+check("API разломов показывает только открытую главу 1", rift_status.get("unlocked_chapters") == [1] and rift_status.get("rifts", {}).get("closed") == 0)
+rift_api_start = client.post("/api/rifts/start", json={"initData": rift_api_init}).get_json()
+rift_api_battle = rift_api_start.get("battle", {})
+rift_api_enemies = rift_api_battle.get("enemies", [])
+check("API запускает бой в разломе с адресами исходных глав и локаций",
+      rift_api_start.get("ok") and rift_api_battle.get("mode") == "rift" and len(rift_api_enemies) == 3 and
+      all(e.get("source_chapter") == 1 and e.get("source_loc") for e in rift_api_enemies))
+legacy_close = client.post("/api/rifts/close", json={"initData": rift_api_init})
+rift_status_after_close = client.post("/api/rifts/status", json={"initData": rift_api_init}).get_json()
+check("старый endpoint не выдаёт награду без победы в бою",
+      legacy_close.status_code == 400 and rift_status_after_close.get("rifts", {}).get("closed") == 0)
+rift_api_sources = [(e.get("source_chapter"), e.get("source_loc"), e.get("mtype")) for e in rift_api_enemies]
+client.post("/api/battle/abandon", json={"initData": rift_api_init})
+rift_api_retry = client.post("/api/rifts/start", json={"initData": rift_api_init}).get_json()
+check("API сохраняет состав разлома после выхода из незавершённого боя",
+      [(e.get("source_chapter"), e.get("source_loc"), e.get("mtype")) for e in rift_api_retry.get("battle", {}).get("enemies", [])] == rift_api_sources)
+client.post("/api/battle/abandon", json={"initData": rift_api_init})
+
+rift_unlock_init = "tg_id=48&first_name=RiftUnlock"
+client.post("/api/auth", json={"initData": rift_unlock_init})
+rift_unlock_player = get_player(os.environ["DB_PATH"], 48)
+rift_unlock_player["progress"][f"1:{D.LOCS_PER_CHAPTER}"] = 1
+save_player(os.environ["DB_PATH"], 48, rift_unlock_player)
+rift_unlock_status = client.post("/api/rifts/status", json={"initData": rift_unlock_init}).get_json()
+rift_unlock_start = client.post("/api/rifts/start", json={"initData": rift_unlock_init}).get_json()
+rift_unlock_enemies = rift_unlock_start.get("battle", {}).get("enemies", [])
+check("API разлома смешивает мобов глав 1 и 2, но не закрытой главы 3",
+      rift_unlock_status.get("unlocked_chapters") == [1, 2] and
+      {e.get("source_chapter") for e in rift_unlock_enemies} == {1, 2})
+rift_unlock_progress_before = dict(rift_unlock_player["progress"])
+rift_unlock_darkness_before = rift_unlock_player["darkness"]
+rift_api_turn = None
+for _ in range(4):
+    current = get_player(os.environ["DB_PATH"], 48)
+    session = current.get("battle_session")
+    if not session:
+        break
+    fighter = session["fighters"][0]
+    fighter["hp"] = 10**9
+    fighter["stats"]["str"] = 10**6
+    fighter["stats"]["will"] = 10**6
+    if session["round"] == 1:
+        for enemy in session["enemies"]:
+            enemy["hp"] = 1
+    target = next((e for e in session["enemies"] if e["hp"] > 0), None)
+    save_player(os.environ["DB_PATH"], 48, current)
+    rift_api_turn = client.post("/api/battle/turn", json={"initData": rift_unlock_init, "actions": [{
+        "char_id": fighter["char_id"], "type": "attack", "target": target["idx"]
+    }]}).get_json()
+    if rift_api_turn.get("battle", {}).get("over"):
+        break
+rift_unlock_after = client.post("/api/rifts/status", json={"initData": rift_unlock_init}).get_json()
+check("API засчитывает победу в разломе, выдаёт 250 тьмы и не меняет кампанию",
+      rift_api_turn and rift_api_turn.get("battle", {}).get("win") is True and
+      rift_api_turn.get("rewards", {}).get("darkness") == D.RIFT_DARKNESS and
+      rift_unlock_after.get("rifts", {}).get("closed") == 1 and
+      get_player(os.environ["DB_PATH"], 48)["darkness"] == rift_unlock_darkness_before + D.RIFT_DARKNESS and
+      get_player(os.environ["DB_PATH"], 48)["progress"] == rift_unlock_progress_before)
+
 rv = client.post("/api/gacha/open", json={"initData": init})
 check("API gaча (есть 300 Э Gez на старте)", rv.get_json()["ok"])
 rv = client.get("/health")
@@ -230,6 +345,8 @@ check("экран бойцов содержит описание и прокач
       rv.status_code == 200 and b"fighter-description" in rv.data and b"fighter-upgrade" in rv.data)
 check("разломы открываются отдельной вкладкой и показывают кнопку назад",
       rv.status_code == 200 and b'else if (TAB === "rifts") renderRifts();' in rv.data and b'TAB = "rifts";' in rv.data and b"setTgBack();" in rv.data)
+check("разлом запускает пошаговый бой и показывает главу/локацию каждого врага",
+      rv.status_code == 200 and b"/api/rifts/start" in rv.data and b"riftStart" in rv.data and b"source_chapter" in rv.data and b"battle-unit-source" in rv.data)
 check("счётчик коллекции отдельно учитывает стартового бойца",
       rv.status_code == 200 and b"fighterCollectionProgress" in rv.data and b"META.start_character" in rv.data and b"total++" in rv.data and b"collected++" in rv.data)
 check("кнопка админки доступна администратору в центре меню",
@@ -248,6 +365,7 @@ check("мастерская разделена на алхимию и склад
       rv.status_code == 200 and b"renderWorkshopAlchemy" in rv.data and b"renderWorkshopWarehouse" in rv.data and b"setWorkshopSection" in rv.data and b"ready_at" in rv.data and b"STATE.items" in rv.data)
 rv = client.get("/app/style.css")
 check("в style.css есть landscape-медиазапрос", rv.status_code == 200 and b"orientation: landscape" in rv.data)
+check("стили разломов и источников врагов доступны", rv.status_code == 200 and b".rift-step" in rv.data and b".battle-unit-source" in rv.data)
 check("стили коллекции и описания бойцов отдаются", rv.status_code == 200 and b"fighter-hub" in rv.data and b"fighter-description" in rv.data)
 check("стили выборов и фильтров бойцов отдаются", rv.status_code == 200 and b".fighter-filterbar" in rv.data and b".admin-char-picker-controls" in rv.data and b"admin-char-picker-card:focus-visible" in rv.data)
 check("стили мастерской отдаются", rv.status_code == 200 and b".workshop-tabs" in rv.data and b".workshop-material-grid" in rv.data and b".workshop-item-grid" in rv.data)
