@@ -465,22 +465,39 @@ async function renderRifts() {
   var r = await api("/api/rifts/status", {});
   if (!r.ok) { toast(r.error); return; }
   var rf = r.rifts || { closed: 0 };
-  var html = '<div class="panel"><h3>🌀 Разломы дня</h3><p class="muted">Закрыто: ' + rf.closed + ' / ' + r.per_day + '</p>';
+  var closed = Number(rf.closed || 0);
+  var unlocked = r.unlocked_chapters || [1];
+  var html = '<div class="panel rift-panel"><h3>🌀 Разломы дня</h3>' +
+    '<p class="muted">Победы: ' + closed + ' / ' + Number(r.per_day || 8) + ' · за победу +250 Тьмы</p>' +
+    '<p class="rift-open-chapters">Доступные источники врагов: главы ' + esc(unlocked.join(", ")) + '</p>';
+  if (r.other_battle) html += '<p class="rift-warning">Сначала завершите текущий бой.</p>';
   for (var i = 1; i <= r.per_day; i++) {
-    var done = i <= rf.closed;
-    html += '<button class="btn ' + (done ? "small" : "btn-play") + '" style="margin:3px 0" ' + (done ? "disabled" : 'onclick="riftClose()"') + '>' + (done ? "✅" : "🌀") + ' Разлом ' + i + (done ? "" : " — закрыть (+250 Тьмы)") + '</button>';
+    var done = i <= closed;
+    var current = i === closed + 1 && closed < r.per_day;
+    if (done) {
+      html += '<div class="rift-step done">✅ Разлом ' + i + ' закрыт</div>';
+    } else if (current) {
+      var label = r.active_battle ? "▶ Продолжить бой" : (r.pending ? "↻ Повторить разлом" : "⚔️ Начать бой");
+      html += '<button class="btn btn-play rift-step current" onclick="riftStart()"' + (r.other_battle ? " disabled" : "") + '>🌀 Разлом ' + i + ' · ' + label + '</button>';
+    } else {
+      html += '<div class="rift-step locked">🔒 Разлом ' + i + '</div>';
+    }
   }
-  if (rf.closed >= r.per_day) html += '<p class="muted" style="margin-top:8px">Все разломы закрыты! +2 свитка прокачки</p>';
+  if (closed >= r.per_day) html += '<p class="rift-complete">Все разломы закрыты! +2 свитка прокачки</p>';
   html += '</div>';
   screen.innerHTML = html;
 }
-async function riftClose() {
-  var r = await api("/api/rifts/close", {});
+async function riftStart() {
+  var r = await api("/api/rifts/start", {});
   if (!r.ok) { toast(r.error); return; }
-  STATE = r.state || STATE;
-  renderChip();
-  toast("🌀 Разлом закрыт! +" + r.darkness + " Тьмы" + (r.scrolls ? " · +" + r.scrolls + " свитка" : ""));
-  renderRifts();
+  BATTLE = r.battle || null;
+  BATTLE_BUSY = false;
+  BATTLE_TARGET = 0;
+  STANCE = {};
+  (BATTLE && BATTLE.fighters || []).forEach(function (f) { STANCE[f.char_id] = "attack"; });
+  if (r.state) { STATE = r.state; renderChip(); }
+  TAB = "battle";
+  render();
 }
 
 /* ── Бой: регистрируемые сценарии катсцен ── */
@@ -745,6 +762,11 @@ function battleUnitMarkup(u, playerSide) {
   var hp = Number(u.hp || 0), maxHp = Number(u.max_hp || 0);
   var armor = Number(u.armor || 0), maxArmor = Number(u.max_armor || 0);
   var actions = '';
+  var sourceLine = '';
+  if (!playerSide && BATTLE.mode === "rift") {
+    sourceLine = '<small class="battle-unit-source">Глава ' + Number(u.source_chapter || 0) + ' · лок. ' + Number(u.source_loc || 0) +
+      (u.source_theme ? ' · ' + esc(u.source_theme) : '') + '</small>';
+  }
   if (playerSide) {
     var cid = String(u.char_id || "");
     var stance = STANCE[cid] || "attack";
@@ -755,7 +777,7 @@ function battleUnitMarkup(u, playerSide) {
   }
   return open +
     '<div class="battle-figure">' + battleUnitArt(u, playerSide) + (dead ? '<span class="battle-fallen">ПАЛ</span>' : '') + '</div>' +
-    '<div class="battle-unit-info"><div class="battle-unit-name">' + esc(u.name) + (playerSide && u.level ? '<small>ур. ' + Number(u.level) + '</small>' : '') + '</div>' +
+    '<div class="battle-unit-info"><div class="battle-unit-name">' + esc(u.name) + (playerSide && u.level ? '<small>ур. ' + Number(u.level) + '</small>' : '') + '</div>' + sourceLine +
       battleMeter('hp', '❤️ HP', hp, maxHp) + battleMeter('armor', '🛡 БРОНЯ', armor, maxArmor) + actions +
     '</div>' + close;
 }
@@ -781,9 +803,11 @@ function renderBattle() {
   }
   var formation = fighters.length + 'v' + enemies.length;
   var formationClass = fighters.length <= 3 && enemies.length <= 3 ? 'form-' + formation : 'form-many';
-  var title = s.opponent
-    ? '🏆 Ранкед · ' + esc(s.opponent) + (s.opponent_is_bot ? ' 🤖' : ' 👤')
-    : '🗺 Глава ' + Number(s.chapter) + ' · локация ' + Number(s.loc);
+  var title = s.mode === "rift"
+    ? '🌀 Разлом ' + Number(s.rift_number || 1)
+    : (s.opponent
+      ? '🏆 Ранкед · ' + esc(s.opponent) + (s.opponent_is_bot ? ' 🤖' : ' 👤')
+      : '🗺 Глава ' + Number(s.chapter) + ' · локация ' + Number(s.loc));
   var log = '';
   (s.log || []).slice(-8).forEach(function (line) { log += '<div>' + esc(line) + '</div>'; });
   screen.innerHTML = '<div class="battle-screen' + (BATTLE_BUSY ? ' resolving' : '') + '">' +
@@ -811,6 +835,9 @@ function setStance(cid, st) {
 function battleEnd(r) {
   var win = BATTLE.win;
   var wasRanked = !!BATTLE.opponent;
+  var wasRift = BATTLE.mode === "rift";
+  var returnTab = wasRanked ? "ranked" : (wasRift ? "rifts" : "map");
+  var returnLabel = wasRanked ? "🏆 В ранкед" : (wasRift ? "🌀 К разломам" : "🗺 К карте");
   if (r.state) { STATE = r.state; renderChip(); }
   var w = r.rewards || {};
   var parts = [];
@@ -818,17 +845,18 @@ function battleEnd(r) {
   if (w.egez) parts.push("+" + fmt(w.egez) + " Э Gez");
   if (w.darkness) parts.push("+" + fmt(w.darkness) + " Тьмы");
   if (w.scroll) parts.push("📜 Свиток босса");
+  if (w.scrolls) parts.push("📜 +" + fmt(w.scrolls) + " свитка прокачки");
   var log = "";
   (BATTLE.log || []).forEach(function (l) { log += "<div>" + esc(l) + "</div>"; });
   BATTLE = null;
   screen.innerHTML =
     '<div class="panel" style="text-align:center">' +
     '<h3>' + (win ? "🏆 Победа!" : "💀 Поражение") + '</h3>' +
-    '<p class="muted">' + (parts.length ? parts.join(" · ") : (win ? "" : "Отряд пал. Усильте героев и попробуйте снова.")) + '</p>' +
+    '<p class="muted">' + (parts.length ? parts.join(" · ") : (win ? "" : (wasRift ? "Разлом не засчитан. Можно изменить отряд и попробовать снова." : "Отряд пал. Усильте героев и попробуйте снова."))) + '</p>' +
     (r.levelups && r.levelups.length
       ? '<p style="color:var(--good);font-weight:700">⭐ Новый уровень: ' + esc(r.levelups.join(", ")) + '</p>' : "") +
     '<div class="log" style="text-align:left">' + log + '</div>' +
-    '<button class="btn btn-play" style="margin-top:12px" onclick="TAB=\'' + (wasRanked ? "ranked" : "map") + '\';render()">' + (wasRanked ? "🏆 В ранкед" : "🗺 К карте") + '</button>' +
+    '<button class="btn btn-play" style="margin-top:12px" onclick="TAB=\'' + returnTab + '\';render()">' + returnLabel + '</button>' +
     '<button class="btn" style="margin-top:8px" onclick="TAB=\'menu\';render()">🏠 В меню</button></div>';
 }
 
@@ -840,7 +868,14 @@ async function abandonBattle() {
     if (r.ok) { BATTLE = null; toast("💀 Поражение. Бан 30 мин"); STATE = r.state || STATE; renderChip(); TAB = "ranked"; render(); return; }
     toast(r.error); return;
   }
-  BATTLE = null; TAB = "map"; render();
+  var wasRift = BATTLE.mode === "rift";
+  var abandon = await api("/api/battle/abandon", {});
+  if (!abandon.ok) { toast(abandon.error); return; }
+  BATTLE = null;
+  STATE = abandon.state || STATE;
+  renderChip();
+  TAB = wasRift ? "rifts" : "map";
+  render();
 }
 async function battleTurn() {
   if (!BATTLE || BATTLE_BUSY) return;

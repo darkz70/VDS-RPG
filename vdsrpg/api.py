@@ -403,8 +403,7 @@ def api_campaign():
                 # Локации внутри главы проходятся по порядку
                 "locked": loc["n"] > 1 and player["progress"].get(f"{ch}:{loc['n'] - 1}", 0) == 0,
             })
-        # Глава открыта, если пройден босс (локация 35) предыдущей главы
-        unlocked = ch == 1 or player["progress"].get(f"{ch - 1}:{D.LOCS_PER_CHAPTER}", 0) > 0
+        unlocked = engine.chapter_unlocked(player, ch)
         chapters.append({"chapter": ch, "name": D.CHAPTER_NAMES.get(ch, f"Глава {ch}"),
                          "mult": D.chapter_mult(ch), "locations": locs, "unlocked": unlocked})
     return api_ok({"chapters": chapters, "max_chapter": D.MAX_CHAPTERS})
@@ -497,22 +496,38 @@ def api_rifts_status():
     player, err = _auth_player()
     if err:
         return err
-    return api_ok({"rifts": engine.rift_today(player), "per_day": D.RIFTS_PER_DAY})
+    rifts = engine.rift_today(player)
+    _save(player)
+    session = player.get("battle_session")
+    return api_ok({
+        "rifts": {"date": rifts["date"], "closed": rifts["closed"]},
+        "per_day": D.RIFTS_PER_DAY,
+        "unlocked_chapters": engine.unlocked_chapters(player),
+        "pending": bool(rifts.get("pending")),
+        "active_battle": bool(session and session.get("mode") == "rift"),
+        "other_battle": bool(session and session.get("mode") != "rift"),
+    })
 
 
-@app.post("/api/rifts/close")
-def api_rifts_close():
+@app.post("/api/rifts/start")
+def api_rifts_start():
     player, err = _auth_player()
     if err:
         return err
     m = _maintenance_err(player)
     if m:
         return m
-    r = engine.rift_close(player)
+    r = engine.start_rift_battle(player)
     if not r.get("ok"):
         return jsonify(r), 400
     _save(player)
-    return api_ok({**r, "state": engine.public_state(player)})
+    return api_ok({"battle": r["battle"], "state": engine.public_state(player), "resumed": r.get("resumed", False)})
+
+
+@app.post("/api/rifts/close")
+def api_rifts_close():
+    # Старый клиентский вызов больше не выдаёт награды без боя.
+    return jsonify({"ok": False, "error": "Разлом закрывается только победой в бою — начните бой в разломе"}), 400
 
 
 @app.post("/api/ranked/online")

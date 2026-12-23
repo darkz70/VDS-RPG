@@ -364,6 +364,16 @@ img.ic { width: 1.4em; height: 1.4em; vertical-align: -0.3em; border-radius: 4px
   .bsm .col .sq span { font-size: 11px; }
 }
 
+/* ── Разломы: дневные бои и источники врагов ── */
+.rift-panel { max-width: 720px; margin: 12px auto; }
+.rift-open-chapters { margin: 8px 0 12px; color: #d7c8ff; font-size: 13px; }
+.rift-step { width: 100%; min-height: 38px; margin: 4px 0; padding: 8px 11px; border-radius: 9px; text-align: left; font-size: 13px; }
+.rift-step.done { border: 1px solid rgba(74,222,128,.35); background: rgba(20,83,45,.34); color: #c8f7d8; }
+.rift-step.current { border: 1px solid rgba(192,132,252,.65); }
+.rift-step.locked { border: 1px solid rgba(255,255,255,.12); background: rgba(12,15,28,.4); color: #9993aa; }
+.rift-warning { padding: 7px 9px; border-radius: 8px; background: rgba(127,29,29,.3); color: #fecaca; font-size: 12px; }
+.rift-complete { margin-top: 12px; color: #fde68a; font-weight: 800; }
+
 /* ══ Пошаговый бой: арена, формации 1v1—3v3, HP и броня ══ */
 .battle-screen { min-height: 100%; display: flex; flex-direction: column; gap: 7px; }
 .battle-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; padding: 0 3px; }
@@ -406,6 +416,7 @@ img.ic { width: 1.4em; height: 1.4em; vertical-align: -0.3em; border-radius: 4px
 .battle-unit.dead { opacity: .38; filter: grayscale(1); }
 .battle-unit-name { display: flex; justify-content: center; align-items: baseline; gap: 4px; min-width: 0; margin-bottom: 2px; font-size: clamp(8px, 1.7vh, 12px); line-height: 1.15; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .battle-unit-name small { flex: 0 0 auto; color: #d5c5ff; font-size: .82em; }
+.battle-unit-source { display: block; margin: -1px 0 3px; color: #c5b8e8; font-size: clamp(6px, 1.1vh, 8px); line-height: 1.1; font-weight: 600; text-align: center; }
 .battle-stat { margin-top: 2px; }
 .battle-stat-label { display: flex; justify-content: space-between; align-items: center; gap: 3px; color: #f5f5f5; font-size: clamp(7px, 1.25vh, 9px); line-height: 1.15; }
 .battle-stat-label b { white-space: nowrap; font-variant-numeric: tabular-nums; }
