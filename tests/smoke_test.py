@@ -1,5 +1,7 @@
 """Смоук-тест движка и API: python tests/smoke_test.py"""
+import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -212,6 +214,12 @@ rift_win = win_rift_quickly(rift_player)
 check("победа закрывает разлом за 250 тьмы без изменения кампании",
       rift_win and rift_win.get("battle", {}).get("win") is True and rift_player["rifts"]["closed"] == 1 and
       rift_player["darkness"] == rift_darkness_before + D.RIFT_DARKNESS and rift_player["progress"] == rift_progress_before)
+rift_rewards = (rift_win or {}).get("rewards", {})
+check("победа в разломе не выдает кампанийные награды",
+      rift_rewards.get("exp") == 0 and rift_rewards.get("egez") == 0 and
+      not rift_rewards.get("materials") and not rift_rewards.get("scroll") and
+      rift_rewards.get("scrolls", 0) == 0 and "chapter_clear" not in rift_rewards and
+      not (rift_win or {}).get("levelups"))
 rift_player["rifts"]["closed"] = D.RIFTS_PER_DAY - 1
 rift_player["scrolls"] = 0
 rift_start_last = engine.start_rift_battle(rift_player)
@@ -320,6 +328,12 @@ check("API засчитывает победу в разломе, выдаёт 2
       rift_unlock_after.get("rifts", {}).get("closed") == 1 and
       get_player(os.environ["DB_PATH"], 48)["darkness"] == rift_unlock_darkness_before + D.RIFT_DARKNESS and
       get_player(os.environ["DB_PATH"], 48)["progress"] == rift_unlock_progress_before)
+rift_api_rewards = (rift_api_turn or {}).get("rewards", {})
+check("API разлома не выдает опыт, материалы, обычные свитки или Э Gez",
+      rift_api_rewards.get("exp") == 0 and rift_api_rewards.get("egez") == 0 and
+      not rift_api_rewards.get("materials") and not rift_api_rewards.get("scroll") and
+      rift_api_rewards.get("scrolls", 0) == 0 and "chapter_clear" not in rift_api_rewards and
+      not (rift_api_turn or {}).get("levelups"))
 
 rv = client.post("/api/gacha/open", json={"initData": init})
 check("API gaча (есть 300 Э Gez на старте)", rv.get_json()["ok"])
@@ -330,6 +344,7 @@ check("API meta сообщает ключ стартового бойца для
       rv.status_code == 200 and rv.get_json().get("start_character") == D.START_CHARACTER)
 rv = client.get("/app/")
 check("мини-апп отдаёт index.html", rv.status_code == 200 and b"telegram-web-app.js" in rv.data)
+check("index подключает локальный набор SVG-иконок", rv.status_code == 200 and b"/app/icons.js?" in rv.data)
 check("пункт меню переименован в мастерскую",
       b"goWorkshop()" in rv.data and "Мастерская".encode("utf-8") in rv.data and "Инвентарь".encode("utf-8") not in rv.data)
 rv = client.get("/app/img/battle/arena.jpg")
@@ -339,6 +354,14 @@ check("спрайт бойца отдаётся из статики", rv.status_
 rv = client.get("/app/app.js")
 check("в app.js есть requestFullscreen + lockOrientation",
       rv.status_code == 200 and b"requestFullscreen" in rv.data and b"lockOrientation" in rv.data)
+check("главное меню использует новую hub-компоновку",
+      rv.status_code == 200 and b'class="hub"' in rv.data and b"hub-stage" in rv.data and b"hub-play" in rv.data)
+profile_icons_match = re.search(rb"var PROFILE_ICONS = (\[[^\n;]+\]);", rv.data)
+profile_icons = json.loads(profile_icons_match.group(1).decode("utf-8")) if profile_icons_match else []
+profile_markers_match = re.search(rb"var PROFILE_ICON_MARKERS = (\[[^\n;]+\]);", rv.data)
+profile_markers = json.loads(profile_markers_match.group(1).decode("utf-8")) if profile_markers_match else []
+check("иконки профиля сохраняют значения, совместимые с API", profile_icons == D.PROFILE_ICONS)
+check("на каждый профильный SVG-маркер есть значение API", len(profile_markers) == len(profile_icons))
 check("Telegram safe inset учитывает ширину экрана для имени игрока",
       rv.status_code == 200 and b"sideInset" in rv.data and b"window.innerWidth * 0.15" in rv.data)
 check("экран бойцов содержит описание и прокачку",
@@ -363,8 +386,14 @@ check("коллекция бойцов поддерживает поиск, фи
       rv.status_code == 200 and b"fighterCardKey" in rv.data and b"filterFighters" in rv.data and b"fighter-filter-rarity" in rv.data and b"fighter-filter-affinity" in rv.data and b"fighter-filter-team" in rv.data)
 check("мастерская разделена на алхимию и склад, показывает ингредиенты и вещи",
       rv.status_code == 200 and b"renderWorkshopAlchemy" in rv.data and b"renderWorkshopWarehouse" in rv.data and b"setWorkshopSection" in rv.data and b"ready_at" in rv.data and b"STATE.items" in rv.data)
+rv = client.get("/app/icons.js")
+check("SVG-иконки отдаются отдельным статическим файлом",
+      rv.status_code == 200 and b"MutationObserver" in rv.data and b"<svg class=" in rv.data and
+      all((marker + ':"').encode("utf-8") in rv.data for marker in profile_markers))
 rv = client.get("/app/style.css")
 check("в style.css есть landscape-медиазапрос", rv.status_code == 200 and b"orientation: landscape" in rv.data)
+check("в style.css есть новый интерфейс главного меню",
+      rv.status_code == 200 and b".hub {" in rv.data and b".hub-play" in rv.data and b"#menu_overlay .m-list" in rv.data)
 check("стили разломов и источников врагов доступны", rv.status_code == 200 and b".rift-step" in rv.data and b".battle-unit-source" in rv.data)
 check("стили коллекции и описания бойцов отдаются", rv.status_code == 200 and b"fighter-hub" in rv.data and b"fighter-description" in rv.data)
 check("стили выборов и фильтров бойцов отдаются", rv.status_code == 200 and b".fighter-filterbar" in rv.data and b".admin-char-picker-controls" in rv.data and b"admin-char-picker-card:focus-visible" in rv.data)

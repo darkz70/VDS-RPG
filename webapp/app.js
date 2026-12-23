@@ -66,12 +66,12 @@ var WORKSHOP_SECTION = "alchemy";
 var WORKSHOP_RENDER_TOKEN = 0;
 
 function charFaceFor(c) {
-  if (!c) return "🦸";
+  if (!c) return "[[hero]]";
   if (c.face) return c.face;
   var key = c.key || "";
   var cat = (META && META.characters) || [];
-  for (var i = 0; i < cat.length; i++) { if (cat[i].key === key) return cat[i].face || "🦸"; }
-  return "🦸";
+  for (var i = 0; i < cat.length; i++) { if (cat[i].key === key) return cat[i].face || "[[hero]]"; }
+  return "[[hero]]";
 }
 function normalizeSearch(value) {
   return String(value || "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -111,7 +111,7 @@ function api(path, body) {
     body: JSON.stringify(payload),
   }).then(function (r) {
     return r.json().then(function (j) {
-      if (j.maintenance) toast(j.error || "🔧 Тех перерыв");
+      if (j.maintenance) toast(j.error || "[[tools]] Тех перерыв");
       return j;
     });
   }).catch(function () { return { ok: false, error: "Нет связи с сервером" }; });
@@ -122,7 +122,7 @@ function renderChip() {
   if (!STATE) return;
   $("#tb-name").textContent = STATE.name || "";
   var lv = $("#tb-level");
-  lv.textContent = "⭐ " + (STATE.level || 1);
+  lv.textContent = "[[spark]] " + (STATE.level || 1);
   lv.className = "tb-chip star";
   var d = $("#tb-dark");
   d.innerHTML = IC_DARK + " " + fmt(STATE.darkness);
@@ -156,6 +156,9 @@ function goAdmin()  { TAB = "admin";   render(); }
 function goBattle() { TAB = "map";     render(); }
 
 /* ── Главное меню ── */
+function nav(tab, icon, label) {
+    return '<button class="hub-nav" ' + (tab ? 'onclick="TAB=\'' + tab + '\';render()"' : 'disabled') + '>[[' + icon + ']]<span>' + label + '</span></button>';
+}
 async function renderMap() {
   var r = await api("/api/campaign", { chapter: MAP_CHAPTER });
   if (r.ok) {
@@ -163,38 +166,25 @@ async function renderMap() {
     var team = STATE.team || [];
     var hero = null;
     (STATE.characters || []).forEach(function (c) { if (c.id === team[0]) hero = c; });
+    var modeName = { campaign: "Кампания", ranked: "Ранкед", rifts: "Разломы" }[MODE] || "Кампания";
     screen.innerHTML =
-      '<div class="bsm">' +
-        '<div class="col">' +
-          '<button class="sq" onclick="TAB=\'chars\';render()">🎭<span>Персы</span></button>' +
-          '<button class="sq" onclick="TAB=\'shop\';render()">🛒<span>Магазин</span></button>' +
-          '<button class="sq" onclick="TAB=\'brew\';render()">🛠️<span>Мастерская</span></button>' +
-'<button class="sq" disabled>🛡<span>Клан</span></button>' +
-        '</div>' +
-        '<div class="center">' +
-          '<div class="hero-face">' + esc(charFaceFor(hero)) + '</div>' +
-          '<div class="hero-name">' + esc(hero ? hero.name : STATE.name) + '</div>' +
-          '<div class="team-info">👥 Отряд ' + team.length + '/' + (STATE.team_size || 1) + ' · ⭐ ур. ' + (STATE.level || 1) + '</div>' +
-          '<div class="team-actions">' +
-            '<button class="btn small" onclick="TAB=\'chars\';render()">⚙️ Управление</button>' +
-            '<button class="btn small" onclick="TAB=\'chars\';render()">🎯 Выбрать отряд</button>' +
-            '<button class="btn small" onclick="randomTeam()">🎲 Случайный отряд</button>' +
-            (IS_ADMIN ? '<button class="btn small admin-home" onclick="goAdmin()">🛠 Админка</button>' : '') +
-          '</div>' +
-        '</div>' +
-        '<div class="col">' +
-          '<button class="sq" onclick="TAB=\'profile\';render()">👤<span>Профиль</span></button>' +
-          '<button class="sq" disabled>📰<span>Новости</span></button>' +
-          '<button class="sq" disabled>👥<span>Друзья</span></button>' +
-        '</div>' +
-        '<div class="bottom">' +
-          '<button class="btn small on" onclick="modeSelect()">🎮 Режим</button>' +
-          '<button class="btn small" onclick="TAB=\'ranked\';render()">🏆 Ранкед</button>' +
-          '<button class="btn btn-play" onclick="startPlay()">▶ ИГРАТЬ</button>' +
-        '</div>' +
+      '<div class="hub">' +
+        '<nav class="hub-rail">' + nav("chars", "mask", "Персонажи") + nav("shop", "bag", "Магазин") + nav("brew", "tools", "Мастерская") + nav("profile", "user", "Профиль") + '</nav>' +
+        '<section class="hub-stage">' +
+          '<div class="hub-sigil"><div class="hero-face">' + esc(charFaceFor(hero)) + '</div></div>' +
+          '<div class="hub-name">' + esc(hero ? hero.name : STATE.name) + '</div>' +
+          '<div class="hub-meta">Отряд ' + team.length + ' из ' + (STATE.team_size || 1) + ', уровень ' + (STATE.level || 1) + '</div>' +
+          '<div class="hub-tools team-actions"><button onclick="goChars()">[[users]] Выбрать отряд</button><button onclick="randomTeam()">[[dice]] Случайный</button>' +
+            (IS_ADMIN ? '<button class="admin-home" onclick="goAdmin()">[[gear]] Админка</button>' : '') + '</div>' +
+        '</section>' +
+        '<aside class="hub-go">' +
+          '<div class="hub-soon">' + nav("", "shield", "Клан") + nav("", "news", "Новости") + nav("", "users", "Друзья") + '</div>' +
+          '<button class="hub-mode" onclick="modeSelect()"><small>Режим</small>' + modeName + '</button>' +
+          '<button class="hub-play" onclick="startPlay()">[[play]] Играть</button>' +
+        '</aside>' +
       '</div>';
   } else {
-    screen.innerHTML = '<div class="panel"><h3>⚠️ ' + esc(r.error || "ошибка") + '</h3></div>';
+    screen.innerHTML = '<div class="panel"><h3>[[alert]] ' + esc(r.error || "ошибка") + '</h3></div>';
   }
 }
 function randomTeam() {
@@ -220,17 +210,17 @@ async function renderMapGrid() {
   var locs = "";
   (cur.locations || []).forEach(function (l) {
     var cls = l.clears > 0 ? "done" : (l.locked ? "lock" : "next");
-    locs += '<div class="loc ' + cls + '" onclick="' + (l.locked ? "toast('Локация закрыта')" : "startBattle(" + cur.chapter + "," + l.n + ")") + '"><div class="num">' + l.n + '</div>' + esc(l.theme || "") + (l.is_boss ? " 👹" : "") + '</div>';
+    locs += '<div class="loc ' + cls + '" onclick="' + (l.locked ? "toast('Локация закрыта')" : "startBattle(" + cur.chapter + "," + l.n + ")") + '"><div class="num">' + l.n + '</div>' + esc(l.theme || "") + (l.is_boss ? " [[skull]]" : "") + '</div>';
   });
-  screen.innerHTML = '<div class="panel"><h3>🗺 Глава ' + cur.chapter + ' — ' + esc(cur.name || "") + '</h3>' +
+  screen.innerHTML = '<div class="panel"><h3>[[map]] Глава ' + cur.chapter + ' — ' + esc(cur.name || "") + '</h3>' +
     '<div class="chapters">' + chBtns + '</div><div class="locgrid">' + locs + '</div></div>';
 }
 
 function modeSelect() {
-  openModal('<h3>🎮 Выбор режима</h3>' +
-    '<button class="btn btn-play" style="margin:4px 0" onclick="MODE=\'campaign\';closeModal();toast(\'Режим: Кампания\')">🗺 Кампания</button>' +
-    '<button class="btn btn-play" style="margin:4px 0" onclick="MODE=\'ranked\';closeModal();TAB=\'ranked\';render()">🏆 Ранкед</button>' +
-    '<button class="btn btn-play" style="margin:4px 0" onclick="MODE=\'rifts\';TAB=\'rifts\';closeModal();render()">🌀 Разломы</button>');
+  openModal('<h3>[[play]] Выбор режима</h3>' +
+    '<button class="btn btn-play" style="margin:4px 0" onclick="MODE=\'campaign\';closeModal();render();toast(\'Режим: Кампания\')">[[map]] Кампания</button>' +
+    '<button class="btn btn-play" style="margin:4px 0" onclick="MODE=\'ranked\';closeModal();TAB=\'ranked\';render()">[[trophy]] Ранкед</button>' +
+    '<button class="btn btn-play" style="margin:4px 0" onclick="MODE=\'rifts\';TAB=\'rifts\';closeModal();render()">[[rift]] Разломы</button>');
 }
 async function startPlay() {
   if (MODE === "ranked") { TAB = "ranked"; render(); return; }
@@ -329,7 +319,7 @@ function renderRanked() {
     list += '<div class="rank-row' + cls + '"><img src="' + r.img + '" alt="' + r.name + '"><div style="flex:1"><b>' + r.name + (isCur ? markName : "") + '</b><span class="muted"> · ' + rankRange(r, nextMin) + '</span>' +
       (isCur ? rankMarksHtml(cur, rk.mmr) : "") + '</div>' + (isCur ? '<span class="tag inteam">вы здесь</span>' : "") + '</div>';
   });
-  screen.innerHTML = '<div class="panel"><h3>🏆 Ранговый бой · лига «' + cur.group + '»</h3>' +
+  screen.innerHTML = '<div class="panel"><h3>[[trophy]] Ранговый бой · лига «' + cur.group + '»</h3>' +
     '<div class="rank-wrap"><div class="rank-left">' +
     '<div class="rank-hero"><img src="' + cur.img + '" alt=""><div><b>' + cur.name + markName + '</b>' + rankMarksHtml(cur, rk.mmr) +
     '<div class="muted">MMR ' + rk.mmr + ' · побед ' + rk.wins + ' · поражений ' + rk.losses + '</div>' +
@@ -345,8 +335,8 @@ function renderRanked() {
     (function () {
       var rule = RANK_RULES_UI[cur.name] || {};
       var chk = rankReqOk(rule);
-      if (!chk.ok) return '<button class="btn btn-play" id="ranked-btn" disabled style="opacity:.45;filter:grayscale(.6)">🔒 Нужно ' + rule.req_chars + ' персонажей ' + rule.req_lvl + '+ ур.</button>';
-      return '<button class="btn btn-play" id="ranked-btn" onclick="rankedStart()">⚔️ Найти бой</button>';
+      if (!chk.ok) return '<button class="btn btn-play" id="ranked-btn" disabled style="opacity:.45;filter:grayscale(.6)">[[lock]] Нужно ' + rule.req_chars + ' персонажей ' + rule.req_lvl + '+ ур.</button>';
+      return '<button class="btn btn-play" id="ranked-btn" onclick="rankedStart()">[[sword]] Найти бой</button>';
     })() +
     '</div><div class="rank-list">' + list + '</div></div></div>';
   api("/api/ranked/online", {}).then(function (r) {
@@ -364,9 +354,9 @@ async function rankedStart() {
     // выбор банов из персонажей соперника (мы не знаем их заранее) — поэтому баним по своим, сервер фильтрует по имени
     var chars = (STATE && STATE.characters) || [];
     var picks = [];
-    var html = '<h3>🚫 Бан персонажей (' + banCount + ')</h3><div class="ch-grid" style="max-height:50vh;overflow-y:auto">';
+    var html = '<h3>[[no]] Бан персонажей (' + banCount + ')</h3><div class="ch-grid" style="max-height:50vh;overflow-y:auto">';
     chars.forEach(function (c) {
-      html += '<div class="card ch-card" style="cursor:pointer" onclick="banPick(this,' + banCount + ')"><div class="face">' + (c.face || "🦸") + '</div><h4>' + esc(c.name) + '</h4><p class="muted">ур. ' + c.level + '</p></div>';
+      html += '<div class="card ch-card" style="cursor:pointer" onclick="banPick(this,' + banCount + ')"><div class="face">' + (c.face || "[[hero]]") + '</div><h4>' + esc(c.name) + '</h4><p class="muted">ур. ' + c.level + '</p></div>';
     });
     html += '</div><button class="btn btn-play" onclick="rankedStartGo(' + banCount + ')">Готово</button>';
     openModal(html);
@@ -393,18 +383,18 @@ async function rankedStartGo(banCount, picksFromModal) {
     closeModal();
   }
   var btn = document.getElementById("ranked-btn");
-  if (btn) { btn.disabled = true; btn.textContent = "🔎 Ищем соперника…"; }
+  if (btn) { btn.disabled = true; btn.textContent = "[[search]] Ищем соперника…"; }
   var started = Date.now();
   var r = await api("/api/ranked/start", { bans: bans });
   var wait = 0;
   if (r.ok && r.battle && !r.battle.opponent_is_bot) wait = Math.max(0, 1500 - (Date.now() - started));
   setTimeout(function () {
-  if (btn) { btn.disabled = false; btn.textContent = "⚔️ Найти бой"; }
+  if (btn) { btn.disabled = false; btn.textContent = "[[sword]] Найти бой"; }
   if (!r.ok) {
     if (r.error && r.error.indexOf("Бой уже идёт") >= 0) {
-      openModal('<h3>⚔️ Бой уже идёт</h3><p class="muted">Продолжить текущий бой или сдаться (поражение + бан 30 мин)?</p>' +
-        '<button class="btn btn-play" onclick="closeModal();TAB=\'battle\';render()">▶ Продолжить</button>' +
-        '<button class="btn" style="margin-top:6px" onclick="abandonBattle()">🏳 Сдаться</button>');
+      openModal('<h3>[[sword]] Бой уже идёт</h3><p class="muted">Продолжить текущий бой или сдаться (поражение + бан 30 мин)?</p>' +
+        '<button class="btn btn-play" onclick="closeModal();TAB=\'battle\';render()">[[play]] Продолжить</button>' +
+        '<button class="btn" style="margin-top:6px" onclick="abandonBattle()">[[flag]] Сдаться</button>');
       return;
     }
     toast(r.error); return;
@@ -415,7 +405,7 @@ async function rankedStartGo(banCount, picksFromModal) {
   STANCE = {};
   (BATTLE.fighters || []).forEach(function (f) { STANCE[f.char_id] = "attack"; });
   if (r.state) { STATE = r.state; renderChip(); }
-  if (r.battle) toast(r.battle.opponent_is_bot ? "🤖 Соперник: бот" : "👤 Соперник: " + esc(r.battle.opponent));
+  if (r.battle) toast(r.battle.opponent_is_bot ? "[[bot]] Соперник: бот" : "[[user]] Соперник: " + esc(r.battle.opponent));
   TAB = "battle";
   render();
   }, wait);
@@ -432,10 +422,10 @@ function draftStart(banCount) {
 function renderDraft() {
   var chars = (STATE && STATE.characters) || [];
   var pool = chars.slice(0, 6);
-  var html = '<h3>🎯 Драфт — пик ' + DRAFT.turn + '/6</h3><p class="muted">Ваши пики: ' + DRAFT.picks.join(", ") + '</p><div class="ch-grid" style="max-height:50vh;overflow-y:auto">';
+  var html = '<h3>[[target]] Драфт — пик ' + DRAFT.turn + '/6</h3><p class="muted">Ваши пики: ' + DRAFT.picks.join(", ") + '</p><div class="ch-grid" style="max-height:50vh;overflow-y:auto">';
   pool.forEach(function (c, i) {
     var taken = DRAFT.picks.indexOf(i + 1) >= 0;
-    html += '<div class="card ch-card' + (taken ? " ban-pick" : "") + '" ' + (taken ? "" : 'onclick="draftPick(' + (i + 1) + ')"') + '><div class="face">' + (c.face || "🦸") + '</div><h4>' + esc(c.name) + '</h4><p class="muted">ур. ' + c.level + '</p></div>';
+    html += '<div class="card ch-card' + (taken ? " ban-pick" : "") + '" ' + (taken ? "" : 'onclick="draftPick(' + (i + 1) + ')"') + '><div class="face">' + (c.face || "[[hero]]") + '</div><h4>' + esc(c.name) + '</h4><p class="muted">ур. ' + c.level + '</p></div>';
   });
   html += '</div>';
   if (DRAFT.picks.length === 3) {
@@ -450,7 +440,7 @@ function draftPick(n) {
   renderDraft();
 }
 function draftGo() {
-  if (!draftValid(DRAFT.picks)) { toast("❌ Недопустимая комбинация пиков"); return; }
+  if (!draftValid(DRAFT.picks)) { toast("[[no]] Недопустимая комбинация пиков"); return; }
   var names = [];
   var chars = (STATE && STATE.characters) || [];
   DRAFT.picks.forEach(function (i) { if (chars[i - 1]) names.push(chars[i - 1].name); });
@@ -467,7 +457,7 @@ async function renderRifts() {
   var rf = r.rifts || { closed: 0 };
   var closed = Number(rf.closed || 0);
   var unlocked = r.unlocked_chapters || [1];
-  var html = '<div class="panel rift-panel"><h3>🌀 Разломы дня</h3>' +
+  var html = '<div class="panel rift-panel"><h3>[[rift]] Разломы дня</h3>' +
     '<p class="muted">Победы: ' + closed + ' / ' + Number(r.per_day || 8) + ' · за победу +250 Тьмы</p>' +
     '<p class="rift-open-chapters">Доступные источники врагов: главы ' + esc(unlocked.join(", ")) + '</p>';
   if (r.other_battle) html += '<p class="rift-warning">Сначала завершите текущий бой.</p>';
@@ -475,12 +465,12 @@ async function renderRifts() {
     var done = i <= closed;
     var current = i === closed + 1 && closed < r.per_day;
     if (done) {
-      html += '<div class="rift-step done">✅ Разлом ' + i + ' закрыт</div>';
+      html += '<div class="rift-step done">[[ok]] Разлом ' + i + ' закрыт</div>';
     } else if (current) {
-      var label = r.active_battle ? "▶ Продолжить бой" : (r.pending ? "↻ Повторить разлом" : "⚔️ Начать бой");
-      html += '<button class="btn btn-play rift-step current" onclick="riftStart()"' + (r.other_battle ? " disabled" : "") + '>🌀 Разлом ' + i + ' · ' + label + '</button>';
+      var label = r.active_battle ? "[[play]] Продолжить бой" : (r.pending ? "[[refresh]] Повторить разлом" : "[[sword]] Начать бой");
+      html += '<button class="btn btn-play rift-step current" onclick="riftStart()"' + (r.other_battle ? " disabled" : "") + '>[[rift]] Разлом ' + i + ' · ' + label + '</button>';
     } else {
-      html += '<div class="rift-step locked">🔒 Разлом ' + i + '</div>';
+      html += '<div class="rift-step locked">[[lock]] Разлом ' + i + '</div>';
     }
   }
   if (closed >= r.per_day) html += '<p class="rift-complete">Все разломы закрыты! +2 свитка прокачки</p>';
@@ -745,8 +735,8 @@ function battleUnitArt(u, playerSide) {
   if (u.mtype === "rank") {
     return '<img class="battle-sprite-img rival" src="' + src + '" alt="">';
   }
-  var faces = { weak: "🦇", medium: "👾", strong: "👹", boss: "🐉" };
-  return '<span class="battle-monster">' + (faces[u.mtype] || "👾") + '</span>';
+  var faces = { weak: "[[eagle]]", medium: "[[bot]]", strong: "[[skull]]", boss: "[[dragon]]" };
+  return '<span class="battle-monster">' + (faces[u.mtype] || "[[bot]]") + '</span>';
 }
 function battleUnitMarkup(u, playerSide) {
   var dead = Number(u.hp) <= 0;
@@ -771,14 +761,14 @@ function battleUnitMarkup(u, playerSide) {
     var cid = String(u.char_id || "");
     var stance = STANCE[cid] || "attack";
     actions = '<div class="battle-actions">' +
-      '<button type="button" class="battle-action' + (stance !== "defend" ? ' active' : '') + '" onclick="setStance(&quot;' + esc(cid) + '&quot;,&quot;attack&quot;)"' + (dead || BATTLE_BUSY ? ' disabled' : '') + ' aria-label="Атаковать">⚔️ Атака</button>' +
-      '<button type="button" class="battle-action' + (stance === "defend" ? ' active' : '') + '" onclick="setStance(&quot;' + esc(cid) + '&quot;,&quot;defend&quot;)"' + (dead || BATTLE_BUSY ? ' disabled' : '') + ' aria-label="Защищаться">🛡 Защита</button>' +
+      '<button type="button" class="battle-action' + (stance !== "defend" ? ' active' : '') + '" onclick="setStance(&quot;' + esc(cid) + '&quot;,&quot;attack&quot;)"' + (dead || BATTLE_BUSY ? ' disabled' : '') + ' aria-label="Атаковать">[[sword]] Атака</button>' +
+      '<button type="button" class="battle-action' + (stance === "defend" ? ' active' : '') + '" onclick="setStance(&quot;' + esc(cid) + '&quot;,&quot;defend&quot;)"' + (dead || BATTLE_BUSY ? ' disabled' : '') + ' aria-label="Защищаться">[[shield]] Защита</button>' +
       '</div>';
   }
   return open +
     '<div class="battle-figure">' + battleUnitArt(u, playerSide) + (dead ? '<span class="battle-fallen">ПАЛ</span>' : '') + '</div>' +
     '<div class="battle-unit-info"><div class="battle-unit-name">' + esc(u.name) + (playerSide && u.level ? '<small>ур. ' + Number(u.level) + '</small>' : '') + '</div>' + sourceLine +
-      battleMeter('hp', '❤️ HP', hp, maxHp) + battleMeter('armor', '🛡 БРОНЯ', armor, maxArmor) + actions +
+      battleMeter('hp', '[[heart]] HP', hp, maxHp) + battleMeter('armor', '[[shield]] БРОНЯ', armor, maxArmor) + actions +
     '</div>' + close;
 }
 function battleSideMarkup(units, playerSide) {
@@ -804,21 +794,21 @@ function renderBattle() {
   var formation = fighters.length + 'v' + enemies.length;
   var formationClass = fighters.length <= 3 && enemies.length <= 3 ? 'form-' + formation : 'form-many';
   var title = s.mode === "rift"
-    ? '🌀 Разлом ' + Number(s.rift_number || 1)
+    ? '[[rift]] Разлом ' + Number(s.rift_number || 1)
     : (s.opponent
-      ? '🏆 Ранкед · ' + esc(s.opponent) + (s.opponent_is_bot ? ' 🤖' : ' 👤')
-      : '🗺 Глава ' + Number(s.chapter) + ' · локация ' + Number(s.loc));
+      ? '[[trophy]] Ранкед · ' + esc(s.opponent) + (s.opponent_is_bot ? ' [[bot]]' : ' [[user]]')
+      : '[[map]] Глава ' + Number(s.chapter) + ' · локация ' + Number(s.loc));
   var log = '';
   (s.log || []).slice(-8).forEach(function (line) { log += '<div>' + esc(line) + '</div>'; });
   screen.innerHTML = '<div class="battle-screen' + (BATTLE_BUSY ? ' resolving' : '') + '">' +
     '<div class="battle-heading"><div class="battle-title">' + title + '</div><div class="battle-round">РАУНД ' + Number(s.round || 1) + ' <i>·</i> ' + fighters.length + ' × ' + enemies.length + '</div></div>' +
     '<div class="battle-stage ' + formationClass + '" data-formation="' + formation + '">' +
-      battleSideMarkup(fighters, true) + '<div class="battle-vs">⚔️</div>' + battleSideMarkup(enemies, false) +
+      battleSideMarkup(fighters, true) + '<div class="battle-vs">[[sword]]</div>' + battleSideMarkup(enemies, false) +
       '<div class="battle-cutscene-layer" aria-hidden="true"></div>' +
     '</div>' +
     '<div class="battle-footer"><div class="battle-controls">' +
-      '<button class="btn btn-play" id="battle-turn-btn" onclick="battleTurn()"' + (BATTLE_BUSY ? ' disabled' : '') + '>' + (BATTLE_BUSY ? '⏳ Ход…' : '⚔️ Выполнить ход') + '</button>' +
-      '<button class="btn small" onclick="abandonBattle()"' + (BATTLE_BUSY ? ' disabled' : '') + '>🏳 Сдаться</button></div>' +
+      '<button class="btn btn-play" id="battle-turn-btn" onclick="battleTurn()"' + (BATTLE_BUSY ? ' disabled' : '') + '>' + (BATTLE_BUSY ? '[[wait]] Ход…' : '[[sword]] Выполнить ход') + '</button>' +
+      '<button class="btn small" onclick="abandonBattle()"' + (BATTLE_BUSY ? ' disabled' : '') + '>[[flag]] Сдаться</button></div>' +
       '<div class="battle-hint">Выбери цель справа и задай каждому бойцу атаку или защиту.</div>' +
       '<div class="battle-log">' + log + '</div></div></div>';
 }
@@ -837,27 +827,27 @@ function battleEnd(r) {
   var wasRanked = !!BATTLE.opponent;
   var wasRift = BATTLE.mode === "rift";
   var returnTab = wasRanked ? "ranked" : (wasRift ? "rifts" : "map");
-  var returnLabel = wasRanked ? "🏆 В ранкед" : (wasRift ? "🌀 К разломам" : "🗺 К карте");
+  var returnLabel = wasRanked ? "[[trophy]] В ранкед" : (wasRift ? "[[rift]] К разломам" : "[[map]] К карте");
   if (r.state) { STATE = r.state; renderChip(); }
   var w = r.rewards || {};
   var parts = [];
   if (w.exp) parts.push("+" + fmt(w.exp) + " опыта");
   if (w.egez) parts.push("+" + fmt(w.egez) + " Э Gez");
   if (w.darkness) parts.push("+" + fmt(w.darkness) + " Тьмы");
-  if (w.scroll) parts.push("📜 Свиток босса");
-  if (w.scrolls) parts.push("📜 +" + fmt(w.scrolls) + " свитка прокачки");
+  if (w.scroll) parts.push("[[scroll]] Свиток босса");
+  if (w.scrolls) parts.push("[[scroll]] +" + fmt(w.scrolls) + " свитка прокачки");
   var log = "";
   (BATTLE.log || []).forEach(function (l) { log += "<div>" + esc(l) + "</div>"; });
   BATTLE = null;
   screen.innerHTML =
     '<div class="panel" style="text-align:center">' +
-    '<h3>' + (win ? "🏆 Победа!" : "💀 Поражение") + '</h3>' +
+    '<h3>' + (win ? "[[trophy]] Победа!" : "[[skull]] Поражение") + '</h3>' +
     '<p class="muted">' + (parts.length ? parts.join(" · ") : (win ? "" : (wasRift ? "Разлом не засчитан. Можно изменить отряд и попробовать снова." : "Отряд пал. Усильте героев и попробуйте снова."))) + '</p>' +
     (r.levelups && r.levelups.length
-      ? '<p style="color:var(--good);font-weight:700">⭐ Новый уровень: ' + esc(r.levelups.join(", ")) + '</p>' : "") +
+      ? '<p style="color:var(--good);font-weight:700">[[spark]] Новый уровень: ' + esc(r.levelups.join(", ")) + '</p>' : "") +
     '<div class="log" style="text-align:left">' + log + '</div>' +
     '<button class="btn btn-play" style="margin-top:12px" onclick="TAB=\'' + returnTab + '\';render()">' + returnLabel + '</button>' +
-    '<button class="btn" style="margin-top:8px" onclick="TAB=\'menu\';render()">🏠 В меню</button></div>';
+    '<button class="btn" style="margin-top:8px" onclick="TAB=\'menu\';render()">[[moon]] В меню</button></div>';
 }
 
 async function abandonBattle() {
@@ -865,7 +855,7 @@ async function abandonBattle() {
   if (BATTLE.opponent) {
     if (!confirm("Сдаться? Это поражение + бан 30 мин")) return;
     var r = await api("/api/battle/abandon", {});
-    if (r.ok) { BATTLE = null; toast("💀 Поражение. Бан 30 мин"); STATE = r.state || STATE; renderChip(); TAB = "ranked"; render(); return; }
+    if (r.ok) { BATTLE = null; toast("[[skull]] Поражение. Бан 30 мин"); STATE = r.state || STATE; renderChip(); TAB = "ranked"; render(); return; }
     toast(r.error); return;
   }
   var wasRift = BATTLE.mode === "rift";
@@ -882,7 +872,7 @@ async function battleTurn() {
   BATTLE_BUSY = true;
   var button = $("#battle-turn-btn");
   var shell = $(".battle-screen");
-  if (button) { button.disabled = true; button.textContent = "⏳ Ход…"; }
+  if (button) { button.disabled = true; button.textContent = "[[wait]] Ход…"; }
   if (shell) shell.classList.add("resolving");
   var actions = [];
   (BATTLE.fighters || []).forEach(function (u) {
@@ -950,7 +940,7 @@ function renderChars() {
   var team = (STATE && STATE.team) || [];
   var collectionProgress = fighterCollectionProgress(chars);
   if (!chars.length) {
-    screen.innerHTML = '<div class="panel"><span class="fighter-eyebrow">СОБРАНО ' + collectionProgress.collected + ' / ' + collectionProgress.total + ' БОЙЦОВ</span><h3>🎭 Бойцы</h3><p class="muted">У тебя пока нет бойцов.</p></div>';
+    screen.innerHTML = '<div class="panel"><span class="fighter-eyebrow">СОБРАНО ' + collectionProgress.collected + ' / ' + collectionProgress.total + ' БОЙЦОВ</span><h3>[[mask]] Бойцы</h3><p class="muted">У тебя пока нет бойцов.</p></div>';
     return;
   }
   var selected = null;
@@ -985,16 +975,16 @@ function renderChars() {
     var affs = characterAffinities(c);
     var filterText = normalizeSearch([c.name, c.key, affs.join(" "), c.dmg_type === "mag" ? "магический" : "физический"].join(" "));
     cards += '<article class="fighter-card rarity-' + rarity + (isSelected ? ' selected' : '') + '" data-char-id="' + esc(c.id) + '" data-search="' + esc(filterText) + '" data-rarity="' + rarity + '" data-type="' + (c.dmg_type === "mag" ? "mag" : "phys") + '" data-team="' + (inTeam ? "team" : "bench") + '" data-affinities="' + esc(affs.join("|")) + '" tabindex="0" role="group" aria-label="' + esc(c.name) + '" onkeydown="fighterCardKey(event,&quot;' + esc(c.id) + '&quot;)" onclick="charDetail(&quot;' + esc(c.id) + '&quot;)">' +
-      '<div class="fighter-card-ribbon"><span>РЕДКОСТЬ ' + rarity + '</span>' + (inTeam ? '<b>✓ ОТРЯД</b>' : '') + '</div>' +
+      '<div class="fighter-card-ribbon"><span>РЕДКОСТЬ ' + rarity + '</span>' + (inTeam ? '<b>[[ok]] ОТРЯД</b>' : '') + '</div>' +
       '<div class="fighter-card-art">' + fighterPortraitMarkup(c) + '</div>' +
       '<div class="fighter-card-name">' + esc(c.name) + '</div>' +
       '<div class="fighter-card-power"><span>СИЛА</span><b>' + lvl + '</b></div>' +
       '<div class="fighter-mini-progress"><i style="width:' + Math.round(lvl * 5) + '%"></i></div>' +
       '<button type="button" class="fighter-card-team' + (inTeam ? ' in-team' : '') + '" onclick="toggleTeamCard(event,&quot;' + esc(c.id) + '&quot;)">' +
-        (inTeam ? '✓ В ОТРЯДЕ' : '+ В ОТРЯД') + '</button></article>';
+        (inTeam ? '[[ok]] В ОТРЯДЕ' : '+ В ОТРЯД') + '</button></article>';
   });
   screen.innerHTML = '<div class="fighter-hub">' +
-    '<section class="panel fighter-collection"><div class="fighter-collection-head"><div><span class="fighter-eyebrow">СОБРАНО ' + collectionProgress.collected + ' / ' + collectionProgress.total + ' БОЙЦОВ</span><h3>🎭 Бойцы <small>' + chars.length + '</small></h3></div>' +
+    '<section class="panel fighter-collection"><div class="fighter-collection-head"><div><span class="fighter-eyebrow">СОБРАНО ' + collectionProgress.collected + ' / ' + collectionProgress.total + ' БОЙЦОВ</span><h3>[[mask]] Бойцы <small>' + chars.length + '</small></h3></div>' +
       '<div class="fighter-team-count"><span>ОТРЯД</span><b>' + team.length + ' / ' + (STATE.team_size || 1) + '</b></div></div>' +
       '<div class="fighter-filterbar">' +
         '<input id="fighter-search" type="search" value="' + esc(FIGHTER_FILTERS.query) + '" placeholder="⌕ Найти бойца…" aria-label="Поиск бойцов по имени, ключу или стихии" oninput="filterFighters()">' +
@@ -1118,7 +1108,7 @@ async function renderCharacterDetail(cid) {
   var view = $("#fighter-detail-panel");
   if (!c || !view) return;
   var token = ++CHAR_DETAIL_TOKEN;
-  view.innerHTML = '<div class="fighter-detail-loading">⏳ Загружаем бойца…</div>';
+  view.innerHTML = '<div class="fighter-detail-loading">[[wait]] Загружаем бойца…</div>';
   var costResult = await api("/api/character/upgrade_cost", { char_id: cid });
   if (token !== CHAR_DETAIL_TOKEN || CHAR_SELECTED_ID !== cid) return;
   view = $("#fighter-detail-panel");
@@ -1144,11 +1134,11 @@ async function renderCharacterDetail(cid) {
   }
   var st = c.stats || {};
   var statData = [
-    { cls: "hp", icon: "❤️", label: "ЗДОРОВЬЕ", value: st.hp },
-    { cls: "atk", icon: "⚔️", label: "СИЛА", value: st.str },
-    { cls: "def", icon: "🛡️", label: "ЗАЩИТА", value: st.def },
-    { cls: "agi", icon: "💨", label: "ЛОВКОСТЬ", value: st.agi },
-    { cls: "wil", icon: "🔮", label: "ВОЛЯ", value: st.will }
+    { cls: "hp", icon: "[[heart]]", label: "ЗДОРОВЬЕ", value: st.hp },
+    { cls: "atk", icon: "[[sword]]", label: "СИЛА", value: st.str },
+    { cls: "def", icon: "[[shield]]", label: "ЗАЩИТА", value: st.def },
+    { cls: "agi", icon: "[[wind]]", label: "ЛОВКОСТЬ", value: st.agi },
+    { cls: "wil", icon: "[[orb]]", label: "ВОЛЯ", value: st.will }
   ];
   var statsHtml = "";
   statData.forEach(function (stat) {
@@ -1160,44 +1150,44 @@ async function renderCharacterDetail(cid) {
   var rarity = fighterRarity(c);
   var primaryAction = "";
   if (atMaxEvo) {
-    primaryAction = '<div class="fighter-max-evo">🌟 МАКСИМАЛЬНАЯ ЭВОЛЮЦИЯ</div>';
+    primaryAction = '<div class="fighter-max-evo">[[spark]] МАКСИМАЛЬНАЯ ЭВОЛЮЦИЯ</div>';
   } else if (canEvolve) {
-    primaryAction = '<button class="btn btn-play fighter-upgrade" onclick="evolveChar(&quot;' + esc(c.id) + '&quot;)">🌟 ЭВОЛЮЦИЯ <small>' + costText + ' ТЬМЫ</small></button>';
+    primaryAction = '<button class="btn btn-play fighter-upgrade" onclick="evolveChar(&quot;' + esc(c.id) + '&quot;)">[[spark]] ЭВОЛЮЦИЯ <small>' + costText + ' ТЬМЫ</small></button>';
   } else {
-    primaryAction = '<button class="btn btn-play fighter-upgrade" onclick="upgradeChar(&quot;' + esc(c.id) + '&quot;)">⬆ УЛУЧШИТЬ <small>' + costText + ' ТЬМЫ</small></button>';
+    primaryAction = '<button class="btn btn-play fighter-upgrade" onclick="upgradeChar(&quot;' + esc(c.id) + '&quot;)">[[up]] УЛУЧШИТЬ <small>' + costText + ' ТЬМЫ</small></button>';
   }
   view.innerHTML = '<div class="fighter-detail rarity-' + rarity + '">' +
     '<div class="fighter-detail-top"><div class="fighter-portrait">' + fighterPortraitMarkup(c) + '</div>' +
-      '<div class="fighter-summary"><div class="fighter-detail-ribbon"><span>РЕДКОСТЬ ' + rarity + '</span>' + (inTeam ? '<b>✓ В ОТРЯДЕ</b>' : '') + '</div>' +
+      '<div class="fighter-summary"><div class="fighter-detail-ribbon"><span>РЕДКОСТЬ ' + rarity + '</span>' + (inTeam ? '<b>[[ok]] В ОТРЯДЕ</b>' : '') + '</div>' +
         '<h2>' + esc(c.name) + '</h2><div class="fighter-affinities">' + affinityHtml + '</div>' +
         '<div class="bs-power"><span class="bs-lvl">' + Number(c.level || 1) + '</span><div class="bs-pbody"><div class="bs-prow"><b>СИЛА</b><span>' + (atMaxLevel ? 'МАКС. УРОВЕНЬ' : 'ур. ' + Number(c.level || 1) + ' / 20') + '</span></div><div class="bs-bar">' + segs + '</div></div></div>' +
-        '<div class="fighter-type">' + (c.dmg_type === 'mag' ? '🔮 МАГИЧЕСКИЙ БОЕЦ' : '⚔️ ФИЗИЧЕСКИЙ БОЕЦ') + ' · ЭВОЛЮЦИЯ ' + Number(c.evo || 0) + '/5</div>' +
+        '<div class="fighter-type">' + (c.dmg_type === 'mag' ? '[[orb]] МАГИЧЕСКИЙ БОЕЦ' : '[[sword]] ФИЗИЧЕСКИЙ БОЕЦ') + ' · ЭВОЛЮЦИЯ ' + Number(c.evo || 0) + '/5</div>' +
       '</div></div>' +
     '<div class="fighter-stats">' + statsHtml + '</div>' +
     '<section class="fighter-description"><div class="fighter-description-title"><b>ОПИСАНИЕ БОЙЦА</b><span>' + esc((c.affinities || []).join(' · ')) + '</span></div><p>' + esc(description) + '</p></section>' +
     '<div class="bs-gears fighter-gear-row">' +
-      '<div class="bs-chip g1"><i>🎒</i><b>' + wornG + '/6</b></div>' +
-      '<div class="bs-chip g2"><i>🧿</i><b>' + artifactCount + '/' + Math.max(artifacts.length, 1) + '</b></div>' +
-      '<div class="bs-chip g3"><i>✨</i><b>' + bonusCount + '/' + Math.max(bonus.length, 1) + '</b></div>' +
-      '<div class="bs-chip g4"><i>🌟</i><b>' + Number(c.evo || 0) + '/5</b></div>' +
+      '<div class="bs-chip g1"><i>[[bag]]</i><b>' + wornG + '/6</b></div>' +
+      '<div class="bs-chip g2"><i>[[orb]]</i><b>' + artifactCount + '/' + Math.max(artifacts.length, 1) + '</b></div>' +
+      '<div class="bs-chip g3"><i>[[spark]]</i><b>' + bonusCount + '/' + Math.max(bonus.length, 1) + '</b></div>' +
+      '<div class="bs-chip g4"><i>[[spark]]</i><b>' + Number(c.evo || 0) + '/5</b></div>' +
     '</div>' +
     '<div class="fighter-detail-actions">' + primaryAction +
-      '<button class="btn fighter-team-action' + (inTeam ? ' in-team' : '') + '" onclick="toggleTeam(&quot;' + esc(c.id) + '&quot;)">' + (inTeam ? '✓ УБРАТЬ ИЗ ОТРЯДА' : '+ В ОТРЯД') + '</button>' +
-      '<button class="btn fighter-gear-action" onclick="charGear(&quot;' + esc(c.id) + '&quot;)">🎒 СНАРЯЖЕНИЕ</button>' +
+      '<button class="btn fighter-team-action' + (inTeam ? ' in-team' : '') + '" onclick="toggleTeam(&quot;' + esc(c.id) + '&quot;)">' + (inTeam ? '[[ok]] УБРАТЬ ИЗ ОТРЯДА' : '+ В ОТРЯД') + '</button>' +
+      '<button class="btn fighter-gear-action" onclick="charGear(&quot;' + esc(c.id) + '&quot;)">[[bag]] СНАРЯЖЕНИЕ</button>' +
     '</div></div>';
 }
 async function upgradeChar(cid) {
   var r = await api("/api/character/upgrade", { char_id: cid });
   if (!r.ok) { toast(r.error); return; }
   await refresh();
-  toast("⬆ Уровень повышен!");
+  toast("[[up]] Уровень повышен!");
   charDetail(cid);
 }
 async function evolveChar(cid) {
   var r = await api("/api/character/evolve", { char_id: cid });
   if (!r.ok) { toast(r.error); return; }
   await refresh();
-  toast("🌟 Эволюция!");
+  toast("[[spark]] Эволюция!");
   charDetail(cid);
 }
 function charGear(cid) {
@@ -1210,21 +1200,21 @@ function charGear(cid) {
   ["weapon","armor","gloves","amulet","off_weapon","off_armor"].forEach(function (slot) {
     var it = gear[slot];
     worn += '<div class="row"><span>' + esc(slotNames[slot] || slot) + '</span><span>' +
-      (it ? esc(it.name) + ' <button class="btn small" onclick="unequipItem(\'' + cid + '\',\'' + slot + '\')">✖</button>' : '<span class="muted">пусто</span>') + '</span></div>';
+      (it ? esc(it.name) + ' <button class="btn small" onclick="unequipItem(\'' + cid + '\',\'' + slot + '\')">[[no]]</button>' : '<span class="muted">пусто</span>') + '</span></div>';
   });
   (c.artifacts || []).forEach(function (it, idx) {
     worn += '<div class="row"><span>Артефакт ' + (idx + 1) + '</span><span>' +
-      (it ? esc(it.name) + ' <button class="btn small" onclick="unequipItem(\'' + cid + '\',\'artifact\',' + idx + ')">✖</button>' : '<span class="muted">пусто</span>') + '</span></div>';
+      (it ? esc(it.name) + ' <button class="btn small" onclick="unequipItem(\'' + cid + '\',\'artifact\',' + idx + ')">[[no]]</button>' : '<span class="muted">пусто</span>') + '</span></div>';
   });
   (c.bonus || []).forEach(function (it, idx) {
     worn += '<div class="row"><span>Бонус ' + (idx + 1) + '</span><span>' +
-      (it ? esc(it.name) + ' <button class="btn small" onclick="unequipItem(\'' + cid + '\',\'bonus\',' + idx + ')">✖</button>' : '<span class="muted">пусто</span>') + '</span></div>';
+      (it ? esc(it.name) + ' <button class="btn small" onclick="unequipItem(\'' + cid + '\',\'bonus\',' + idx + ')">[[no]]</button>' : '<span class="muted">пусто</span>') + '</span></div>';
   });
   var inv = ((STATE.items) || []).map(function (it) {
     return '<div class="row"><span>' + esc(it.name) + ' <span class="tag">' + esc(slotNames[it.slot] || it.slot) + '</span></span>' +
-      '<button class="btn small" onclick="equipItem(\'' + cid + '\',\'' + it.id + '\')">➕ Надеть</button></div>';
+      '<button class="btn small" onclick="equipItem(\'' + cid + '\',\'' + it.id + '\')">[[plus]] Надеть</button></div>';
   }).join("");
-  openModal('<h3 style="margin-bottom:6px">🎒 ' + esc(c.name) + '</h3>' +
+  openModal('<h3 style="margin-bottom:6px">[[bag]] ' + esc(c.name) + '</h3>' +
     '<p class="muted" style="margin-bottom:8px">Надето:</p>' + worn +
     '<p class="muted" style="margin:10px 0 4px">Склад:</p>' +
     (inv || '<p class="muted">Пусто — предметы выпадают в бою и из колод</p>') +
@@ -1270,34 +1260,34 @@ async function toggleTeam(id) {
 async function renderShop() {
   var cost = (META && META.pack_cost) || 100;
   var free = STATE && !STATE.gacha_free_used;
-  screen.innerHTML = '<div class="panel"><h3>🛒 Магазин</h3>' +
+  screen.innerHTML = '<div class="panel"><h3>[[bag]] Магазин</h3>' +
     '<div class="row"><span class="k">Колода героя</span><b>' + IC_EGEZ + " " + fmt(cost) + ' Э Gez</b></div>' +
-    '<button class="btn btn-play" onclick="buyPack()" style="margin-top:10px">🎴 ×1 — ' + fmt(cost) + '</button>' +
+    '<button class="btn btn-play" onclick="buyPack()" style="margin-top:10px">[[card]] ×1 — ' + fmt(cost) + '</button>' +
     '<div class="row" style="margin-top:14px"><span class="k">×10 колод</span><b>' + IC_EGEZ + " " + fmt(cost * 10) + ' Э Gez</b></div>' +
-    '<button class="btn btn-play" onclick="buyPacksTimes(10)">🎁 ×10 — ' + fmt(cost * 10) + '</button>' +
+    '<button class="btn btn-play" onclick="buyPacksTimes(10)">[[gift]] ×10 — ' + fmt(cost * 10) + '</button>' +
     (free
-      ? '<div class="row" style="margin-top:14px"><span class="k">🎁 Бесплатная колода</span><b>одна навсегда</b></div>' +
-        '<button class="btn" style="margin-top:10px;background:linear-gradient(180deg,#15803d,#166534);border-color:#4ade80" onclick="buyPacksTimes(1,{free:true})">🎁 Открыть бесплатно</button>'
+      ? '<div class="row" style="margin-top:14px"><span class="k">[[gift]] Бесплатная колода</span><b>одна навсегда</b></div>' +
+        '<button class="btn" style="margin-top:10px;background:linear-gradient(180deg,#15803d,#166534);border-color:#4ade80" onclick="buyPacksTimes(1,{free:true})">[[gift]] Открыть бесплатно</button>'
       : "") +
     '</div>';
 }
 function showPackRes(chars, dupInfo) {
   chars = (chars || []).filter(function (c) { return !!c; });
-  if (dupInfo) toast("♻️ Дубликаты: " + dupInfo);
+  if (dupInfo) toast("[[refresh]] Дубликаты: " + dupInfo);
   if (!chars.length) return;
   if (chars.length === 1) {
     var c = chars[0];
     openModal('<div class="card" style="margin:0">' +
-      '<div class="face">' + (c.face || "🎴") + '</div>' +
+      '<div class="face">' + (c.face || "[[card]]") + '</div>' +
       '<h3>' + esc(c.name) + '</h3>' +
       '<p class="muted">' + esc(c.aff || "") + " · " + esc(c.rarity || "") + ' редкость</p>' +
-      '<div class="row"><span>⭐ ур. ' + (c.level || 1) + '</span><span>' + esc(c.rarity_name || "") + '</span></div>' +
+      '<div class="row"><span>[[spark]] ур. ' + (c.level || 1) + '</span><span>' + esc(c.rarity_name || "") + '</span></div>' +
       '<button class="btn btn-play" onclick="closeModal()">Забрать</button></div>');
   } else {
     var cards = chars.map(function (c) {
-      return '<div class="card" style="margin:0;padding:10px"><div class="face">' + (c.face || "🎴") + '</div><h4>' + esc(c.name) + '</h4><p class="muted" style="font-size:11px">' + esc(c.rarity || "") + '</p></div>';
+      return '<div class="card" style="margin:0;padding:10px"><div class="face">' + (c.face || "[[card]]") + '</div><h4>' + esc(c.name) + '</h4><p class="muted" style="font-size:11px">' + esc(c.rarity || "") + '</p></div>';
     }).join("");
-    openModal('<h3 style="margin-bottom:10px">🎉 Выпали:</h3><div class="grid">' + cards + '</div><button class="btn btn-play" style="margin-top:10px" onclick="closeModal()">Забрать</button>');
+    openModal('<h3 style="margin-bottom:10px">[[gift]] Выпали:</h3><div class="grid">' + cards + '</div><button class="btn btn-play" style="margin-top:10px" onclick="closeModal()">Забрать</button>');
   }
 }
 async function buyPack() {
@@ -1305,7 +1295,7 @@ async function buyPack() {
   if (!r.ok) { toast(r.error); return; }
   STATE = r.state || STATE;
   renderChip(); renderShop();
-  if (r.duplicate) { toast("♻️ Дубликат: " + esc(r.name) + " → +" + fmt(r.egez_gain || 0) + " Э Gez"); return; }
+  if (r.duplicate) { toast("[[refresh]] Дубликат: " + esc(r.name) + " → +" + fmt(r.egez_gain || 0) + " Э Gez"); return; }
   showPackRes([r.character]);
 }
 async function buyPacksTimes(times, opts) {
@@ -1320,7 +1310,7 @@ async function buyPacksTimes(times, opts) {
   if (r.duplicates && r.duplicates.length) dupInfo = r.duplicates.length + " шт → +" + fmt(r.dup_egez || 0) + " Э Gez";
   STATE = r.state || STATE;
   renderChip(); renderShop();
-  if (r.duplicate && !chars.length) { toast("♻️ Дубликат: " + esc(r.name || "") + " → +" + fmt(r.egez_gain || 0) + " Э Gez"); renderShop(); return; }
+  if (r.duplicate && !chars.length) { toast("[[refresh]] Дубликат: " + esc(r.name || "") + " → +" + fmt(r.egez_gain || 0) + " Э Gez"); renderShop(); return; }
   showPackRes(chars, dupInfo || null);
 }
 
@@ -1330,10 +1320,10 @@ async function renderBrewing() {
   var section = WORKSHOP_SECTION === "warehouse" ? "warehouse" : "alchemy";
   var r = section === "alchemy" ? await api("/api/brewing") : null;
   if (token !== WORKSHOP_RENDER_TOKEN || TAB !== "brew") return;
-  var html = '<div class="panel workshop-panel"><div class="workshop-heading"><h3>🛠️ Мастерская</h3><p class="muted">Алхимия и снаряжение в одном месте</p></div>' +
+  var html = '<div class="panel workshop-panel"><div class="workshop-heading"><h3>[[tools]] Мастерская</h3><p class="muted">Алхимия и снаряжение в одном месте</p></div>' +
     '<div class="workshop-tabs" role="tablist" aria-label="Разделы мастерской">' +
-      '<button type="button" role="tab" aria-selected="' + (section === "alchemy" ? "true" : "false") + '" class="btn workshop-tab' + (section === "alchemy" ? " on" : "") + '" onclick="setWorkshopSection(&quot;alchemy&quot;)">⚗️ Алхимия</button>' +
-      '<button type="button" role="tab" aria-selected="' + (section === "warehouse" ? "true" : "false") + '" class="btn workshop-tab' + (section === "warehouse" ? " on" : "") + '" onclick="setWorkshopSection(&quot;warehouse&quot;)">📦 Склад</button>' +
+      '<button type="button" role="tab" aria-selected="' + (section === "alchemy" ? "true" : "false") + '" class="btn workshop-tab' + (section === "alchemy" ? " on" : "") + '" onclick="setWorkshopSection(&quot;alchemy&quot;)">[[flask]] Алхимия</button>' +
+      '<button type="button" role="tab" aria-selected="' + (section === "warehouse" ? "true" : "false") + '" class="btn workshop-tab' + (section === "warehouse" ? " on" : "") + '" onclick="setWorkshopSection(&quot;warehouse&quot;)">[[box]] Склад</button>' +
     '</div>' +
     (section === "alchemy" ? renderWorkshopAlchemy(r) : renderWorkshopWarehouse()) +
     '</div>';
@@ -1349,7 +1339,7 @@ function renderWorkshopAlchemy(r) {
   var readyPotions = r.potions_ready || (STATE && STATE.potions) || {};
   var names = (META && Array.isArray(META.materials)) ? META.materials : Object.keys(materials);
   var materialCards = names.map(function (name) {
-    return '<div class="workshop-material"><span class="workshop-material-icon">🧪</span><span class="workshop-material-name">' + esc(name) + '</span><b>×' + fmt(materials[name] || 0) + '</b></div>';
+    return '<div class="workshop-material"><span class="workshop-material-icon">[[potion]]</span><span class="workshop-material-name">' + esc(name) + '</span><b>×' + fmt(materials[name] || 0) + '</b></div>';
   }).join("");
   var potionCards = "";
   (r.potions || []).forEach(function (p) {
@@ -1365,8 +1355,8 @@ function renderWorkshopAlchemy(r) {
     potionCards += '<article class="workshop-potion"><div class="workshop-potion-head"><div><h4>' + esc(p.name) + '</h4><span class="workshop-potion-rarity">' + esc(p.rarity || "") + ' · ' + Number(p.minutes || 0) + ' мин</span></div><b class="workshop-potion-count">×' + count + '</b></div>' +
       '<p class="muted workshop-potion-desc">' + esc(p.desc || "") + '</p>' +
       '<div class="workshop-recipe">' + (recipe || '<span class="muted">Без ингредиентов</span>') + '</div>' +
-      '<div class="workshop-potion-actions"><button class="btn small" onclick="brew(&quot;' + esc(p.id) + '&quot;)"' + (canBrew ? "" : " disabled") + '>⚗️ Варить</button>' +
-        (count > 0 ? '<button class="btn small" onclick="usePotion(&quot;' + esc(p.id) + '&quot;)">🧪 Использовать</button>' : "") + '</div></article>';
+      '<div class="workshop-potion-actions"><button class="btn small" onclick="brew(&quot;' + esc(p.id) + '&quot;)"' + (canBrew ? "" : " disabled") + '>[[flask]] Варить</button>' +
+        (count > 0 ? '<button class="btn small" onclick="usePotion(&quot;' + esc(p.id) + '&quot;)">[[potion]] Использовать</button>' : "") + '</div></article>';
   });
   var now = Number(r.now || Math.floor(Date.now() / 1000));
   var potionNames = {};
@@ -1379,22 +1369,22 @@ function renderWorkshopAlchemy(r) {
     var duration = Math.max(1, Number(potion.minutes || 1) * 60);
     var progress = Math.max(0, Math.min(100, Math.round((duration - secondsLeft) / duration * 100)));
     brewCards += '<div class="workshop-brew"><div class="workshop-brew-line"><b>' + esc(potionNames[b.potion_id] || b.potion_id) + '</b><span>' +
-      (ready ? '<button class="btn small" onclick="claimBrew(&quot;' + esc(b.id) + '&quot;)">✅ Забрать</button>' : '⏳ ' + Math.ceil(secondsLeft / 60) + ' мин') + '</span></div>' +
+      (ready ? '<button class="btn small" onclick="claimBrew(&quot;' + esc(b.id) + '&quot;)">[[ok]] Забрать</button>' : '[[wait]] ' + Math.ceil(secondsLeft / 60) + ' мин') + '</span></div>' +
       '<div class="workshop-progress"><i style="width:' + progress + '%"></i></div></div>';
   });
   return '<div class="workshop-section">' +
-    '<section class="workshop-block"><div class="workshop-block-head"><div><h4>🧪 Ингредиенты</h4><p class="muted">Запас для приготовления зелий</p></div></div>' +
+    '<section class="workshop-block"><div class="workshop-block-head"><div><h4>[[potion]] Ингредиенты</h4><p class="muted">Запас для приготовления зелий</p></div></div>' +
       '<div class="workshop-material-grid">' + (materialCards || '<p class="muted">Ингредиентов пока нет</p>') + '</div></section>' +
-    '<section class="workshop-block"><div class="workshop-block-head"><div><h4>⚗️ Рецепты</h4><p class="muted">Нужные компоненты показаны в каждой карточке</p></div></div>' +
+    '<section class="workshop-block"><div class="workshop-block-head"><div><h4>[[flask]] Рецепты</h4><p class="muted">Нужные компоненты показаны в каждой карточке</p></div></div>' +
       '<div class="workshop-potion-grid">' + (potionCards || '<p class="muted">Рецептов пока нет</p>') + '</div></section>' +
-    '<section class="workshop-block"><div class="workshop-block-head"><div><h4>⏳ Варка</h4><p class="muted">Здесь появятся готовящиеся зелья</p></div></div>' +
+    '<section class="workshop-block"><div class="workshop-block-head"><div><h4>[[wait]] Варка</h4><p class="muted">Здесь появятся готовящиеся зелья</p></div></div>' +
       (brewCards || '<p class="workshop-empty">Активных варок нет.</p>') + '</section>' +
     '</div>';
 }
 function renderWorkshopWarehouse() {
   var items = ((STATE && STATE.items) || []).slice();
   var slotNames = (META && META.slot_names) || {};
-  var statNames = { hp: "❤️ Здоровье", str: "⚔️ Сила", dmg: "🗡️ Урон", def: "🛡️ Защита", agi: "💨 Ловкость", will: "🔮 Воля" };
+  var statNames = { hp: "[[heart]] Здоровье", str: "[[sword]] Сила", dmg: "[[sword]] Урон", def: "[[shield]] Защита", agi: "[[wind]] Ловкость", will: "[[orb]] Воля" };
   items.sort(function (a, b) { return Number(b.rarity || 0) - Number(a.rarity || 0); });
   var cards = items.map(function (item) {
     var stats = "";
@@ -1402,10 +1392,10 @@ function renderWorkshopWarehouse() {
       var value = Number(item[key] || 0);
       if (value) stats += '<span class="workshop-item-stat">' + statNames[key] + ' +' + fmt(value) + '</span>';
     });
-    return '<article class="workshop-item"><div class="workshop-item-head"><div><h4>' + esc(item.name || "Предмет") + '</h4><span>' + esc(slotNames[item.slot] || item.slot || "Снаряжение") + '</span></div><b>★' + Number(item.rarity || 1) + '</b></div>' +
+    return '<article class="workshop-item"><div class="workshop-item-head"><div><h4>' + esc(item.name || "Предмет") + '</h4><span>' + esc(slotNames[item.slot] || item.slot || "Снаряжение") + '</span></div><b>[[spark]]' + Number(item.rarity || 1) + '</b></div>' +
       '<div class="workshop-item-stats">' + (stats || '<span class="muted">Без бонусных характеристик</span>') + '</div></article>';
   }).join("");
-  return '<div class="workshop-section"><section class="workshop-block"><div class="workshop-block-head"><div><h4>📦 Склад</h4><p class="muted">Предметы, доступные для экипировки · ' + items.length + '</p></div></div>' +
+  return '<div class="workshop-section"><section class="workshop-block"><div class="workshop-block-head"><div><h4>[[box]] Склад</h4><p class="muted">Предметы, доступные для экипировки · ' + items.length + '</p></div></div>' +
     (items.length ? '<div class="workshop-item-grid">' + cards + '</div>' : '<div class="workshop-empty">Склад пуст. Снаряжение появится здесь после получения предметов.</div>') +
     '</section></div>';
 }
@@ -1414,7 +1404,14 @@ async function claimBrew(bid) { var r = await api("/api/brew/claim", { brew_id: 
 async function usePotion(pid) { var r = await api("/api/potion/use", { potion_id: pid }); toast(r.ok ? "Использовано" : r.error); refresh(); }
 
 /* ── Профиль ── */
+// Keep API values as the emoji identifiers accepted by /api/profile/customize;
+// render their redesigned SVG counterparts in the Mini App.
 var PROFILE_ICONS = ["🌒","🩸","🔥","🧊","🕳️","🌀","💀","✨","⚡","🌿","💎","⚙️","👑","🐉","🦂","🐺","🦅","🎯","🎲","🃏","🏆","⚔️"];
+var PROFILE_ICON_MARKERS = ["moon","blood","fire","ice","void","rift","skull","spark","bolt","leaf","crystal","gear","crown","dragon","scorpion","wolf","eagle","target","dice","card","trophy","sword"];
+function profileIconMarkup(icon) {
+  var index = PROFILE_ICONS.indexOf(icon);
+  return index >= 0 ? "[[" + PROFILE_ICON_MARKERS[index] + "]]" : (icon || "[[moon]]");
+}
 var PROFILE_FRAMES = [
   { key: "none",   name: "Без рамки",   cls: "" },
   { key: "bronze", name: "Бронза",      cls: "frame-bronze" },
@@ -1442,7 +1439,7 @@ function renderProfile() {
   PROFILE_BACKGROUNDS.forEach(function (b) { if (b.key === prof.bg) bgCls = b.cls; });
   var icons = "";
   PROFILE_ICONS.forEach(function (ic) {
-    icons += '<button class="pf-icon' + (prof.icon === ic ? " on" : "") + '" onclick="profileSet(\'icon\',\'' + ic + '\')">' + ic + '</button>';
+    icons += '<button class="pf-icon' + (prof.icon === ic ? " on" : "") + '" onclick="profileSet(\'icon\',\'' + ic + '\')">' + profileIconMarkup(ic) + '</button>';
   });
   var frames = "";
   PROFILE_FRAMES.forEach(function (f) {
@@ -1456,7 +1453,7 @@ function renderProfile() {
   PROFILE_BACKGROUNDS.forEach(function (b) {
     bgs += '<button class="btn small' + (prof.bg === b.key ? " on" : "") + '" onclick="profileSet(\'bg\',\'' + b.key + '\')">' + b.name + '</button>';
   });
-  var html = '<div class="panel profile-panel ' + bgCls + '"><div class="pf-head ' + frameCls + '"><div class="pf-face">' + prof.icon + '</div><div><h3>' + esc(STATE.name || "") + '</h3><p class="muted">' + prof.title + ' · ⭐ ' + (STATE.level || 1) + '</p></div></div>' +
+  var html = '<div class="panel profile-panel ' + bgCls + '"><div class="pf-head ' + frameCls + '"><div class="pf-face">' + profileIconMarkup(prof.icon) + '</div><div><h3>' + esc(STATE.name || "") + '</h3><p class="muted">' + prof.title + ' · [[spark]] ' + (STATE.level || 1) + '</p></div></div>' +
     '<div class="row"><span>Опыт</span><b>&nbsp;' + fmt(STATE.xp) + ' / ' + fmt(STATE.xp_need || 0) + '</b></div>' +
     '<div class="row"><span>Глава</span><b>&nbsp;' + (STATE.chapter || 1) + '</b></div>' +
     '<div class="row"><span>Свитки боссов</span><b>&nbsp;' + fmt(STATE.boss_scroll_claimed || 0) + '</b></div>' +
@@ -1468,7 +1465,7 @@ function renderProfile() {
     '<div class="pf-section"><b>Рамка</b><div class="pf-btns">' + frames + '</div></div>' +
     '<div class="pf-section"><b>Титул</b><div class="pf-btns">' + titles + '</div></div>' +
     '<div class="pf-section"><b>Фон</b><div class="pf-btns">' + bgs + '</div></div></div>';
-  html += '<div class="panel"><h3>🎟 Промокод</h3><div style="display:flex;gap:8px"><input id="promo-code" placeholder="КОД" style="flex:1;padding:10px;border-radius:10px;border:1px solid var(--line2);background:rgba(0,0,0,.3);color:var(--text);font:inherit"><button class="btn" onclick="redeemPromo()">Получить</button></div></div>';
+  html += '<div class="panel"><h3>[[ticket]] Промокод</h3><div style="display:flex;gap:8px"><input id="promo-code" placeholder="КОД" style="flex:1;padding:10px;border-radius:10px;border:1px solid var(--line2);background:rgba(0,0,0,.3);color:var(--text);font:inherit"><button class="btn" onclick="redeemPromo()">Получить</button></div></div>';
   screen.innerHTML = html;
 }
 async function profileSet(key, value) {
@@ -1481,28 +1478,28 @@ async function redeemPromo() {
   var code = ($("#promo-code") ? $("#promo-code").value : "").trim().toUpperCase();
   if (!code) { toast("Введите код"); return; }
   var r = await api("/api/promo", { code: code });
-  if (r.ok) { toast("🎁 Награда получена!"); STATE = r.state || STATE; renderChip(); renderProfile(); }
+  if (r.ok) { toast("[[gift]] Награда получена!"); STATE = r.state || STATE; renderChip(); renderProfile(); }
   else toast(r.error);
 }
 
 /* ── Админка ── */
 var ADMIN_LIST = [];
 async function renderAdmin() {
-  if (!IS_ADMIN) { screen.innerHTML = '<div class="panel"><h3>⛔ нет доступа</h3></div>'; return; }
+  if (!IS_ADMIN) { screen.innerHTML = '<div class="panel"><h3>[[no]] нет доступа</h3></div>'; return; }
   var r = await api("/api/admin/players");
   ADMIN_LIST = (r.ok && r.players) ? r.players : [];
   var opts = ADMIN_LIST.map(function (p) {
-    return '<div class="dd-item" onclick="pickAdminPlayer(' + p.tg_id + ')">' + esc(p.name || p.tg_id) + ' <span class="muted">⭐' + p.level + '</span></div>';
+    return '<div class="dd-item" onclick="pickAdminPlayer(' + p.tg_id + ')">' + esc(p.name || p.tg_id) + ' <span class="muted">[[spark]]' + p.level + '</span></div>';
   }).join("");
   screen.innerHTML =
-    '<div class="panel"><h3>🛠 Админка</h3>' +
+    '<div class="panel"><h3>[[tools]] Админка</h3>' +
       '<div style="display:flex;gap:10px;margin-bottom:10px">' +
-        '<button class="btn small" onclick="toggleMaintenance()">' + (MAINT ? "Выключить техперерыв ✅" : "Включить техперерыв 🔧") + '</button>' +
+        '<button class="btn small" onclick="toggleMaintenance()">' + (MAINT ? "Выключить техперерыв [[ok]]" : "Включить техперерыв [[tools]]") + '</button>' +
       '</div>' +
       '<div class="row"><span>Игрок</span><span class="dd"><b id="adm-pick" onclick="ddT(\'adm-pick-list\')">— выбрать —</b><div class="dd-list hidden" id="adm-pick-list">' + opts + '</div></span></div>' +
       '<div id="adm-detail" style="margin-top:10px"><p class="muted">Выберите игрока</p></div>' +
     '</div>' +
-    '<div class="panel"><h3>🎟 Промокоды</h3>' +
+    '<div class="panel"><h3>[[ticket]] Промокоды</h3>' +
       '<div class="row"><span>Код</span><input id="pc-code" placeholder="КОД" style="width:120px;padding:8px;border-radius:8px;border:1px solid var(--line2);background:rgba(0,0,0,.3);color:var(--text);font:inherit"></div>' +
       '<div class="row"><span>Тьма</span><input id="pc-dark" type="number" value="0" style="width:90px;padding:8px;border-radius:8px;border:1px solid var(--line2);background:rgba(0,0,0,.3);color:var(--text);font:inherit"></div>' +
       '<div class="row"><span>Э Gez</span><input id="pc-egez" type="number" value="0" style="width:90px;padding:8px;border-radius:8px;border:1px solid var(--line2);background:rgba(0,0,0,.3);color:var(--text);font:inherit"></div>' +
@@ -1512,7 +1509,7 @@ async function renderAdmin() {
       '<input type="hidden" id="pc-char" value="' + esc(ADMIN_PROMO_CHAR) + '">' +
       '<div style="display:flex;gap:10px;margin-top:10px"><button class="btn" onclick="createPromo()">Создать промокод</button><button class="btn small" onclick="delPromo()">Удалить промокод</button></div>' +
     '</div>' +
-    '<div class="panel"><h3>📢 Рассылка</h3>' +
+    '<div class="panel"><h3>[[horn]] Рассылка</h3>' +
       '<textarea id="bc-text" rows="3" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line2);background:rgba(0,0,0,.3);color:var(--text);font:inherit" placeholder="Текст сообщения"></textarea>' +
       '<button class="btn" style="margin-top:8px" onclick="doBroadcast()">Отправить</button>' +
     '</div>';
@@ -1534,17 +1531,17 @@ function renderAdminDetail(p) {
   document.getElementById("adm-detail").innerHTML =
     '<div class="row"><span>Ник</span><b>' + esc(p.name || "") + '</b></div>' +
     '<div class="row"><span>TG ID</span><b>' + p.tg_id + '</b></div>' +
-    '<div class="row"><span>Уровень</span><b>⭐ ' + p.level + '</b></div>' +
+    '<div class="row"><span>Уровень</span><b>[[spark]] ' + p.level + '</b></div>' +
     '<div class="row"><span>Тьма</span><b>' + fmt(p.darkness || 0) + '</b></div>' +
     '<div class="row"><span>Э Gez</span><b>' + fmt(p.egez || 0) + '</b></div>' +
     '<div class="row"><span>Свитки</span><b>' + fmt(p.scrolls || 0) + '</b></div>' +
     '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:10px">' +
       '<button class="btn small" onclick="adminGiveField(' + p.tg_id + ',\'darkness\')">' + IC_DARK + ' Тьма</button>' +
       '<button class="btn small" onclick="adminGiveField(' + p.tg_id + ',\'egez\')">' + IC_EGEZ + ' Э Gez</button>' +
-      '<button class="btn small" onclick="adminGiveField(' + p.tg_id + ',\'scrolls\')">📜 Свитки</button>' +
-      '<button class="btn small" onclick="adminGiveField(' + p.tg_id + ',\'exp\')">⭐ Опыт</button>' +
-      '<button class="btn small" onclick="adminGiveChar(' + p.tg_id + ')">🎴 Персонаж</button>' +
-      '<button class="btn small" onclick="adminReset(' + p.tg_id + ')" style="color:var(--bad)">♻️ Сбросить</button>' +
+      '<button class="btn small" onclick="adminGiveField(' + p.tg_id + ',\'scrolls\')">[[scroll]] Свитки</button>' +
+      '<button class="btn small" onclick="adminGiveField(' + p.tg_id + ',\'exp\')">[[spark]] Опыт</button>' +
+      '<button class="btn small" onclick="adminGiveChar(' + p.tg_id + ')">[[card]] Персонаж</button>' +
+      '<button class="btn small" onclick="adminReset(' + p.tg_id + ')" style="color:var(--bad)">[[refresh]] Сбросить</button>' +
     '</div>';
 }
 async function adminGive(tgId, field, val) {
@@ -1557,7 +1554,7 @@ async function adminGive(tgId, field, val) {
 function openModal(html, extraClass) {
   var box = $("#modal-box");
   box.className = "m-box" + (extraClass ? " " + extraClass : "");
-  box.innerHTML = '<button class="m-close" onclick="closeModal()" aria-label="Закрыть">✕</button>' + html;
+  box.innerHTML = '<button class="m-close" onclick="closeModal()" aria-label="Закрыть">[[no]]</button>' + html;
   $("#modal").classList.remove("hidden");
 }
 function closeModal() {
@@ -1742,7 +1739,7 @@ async function adminReset(tgId) {
 async function toggleMaintenance() {
   var target = !MAINT;
   var r = await api("/api/admin/maintenance", { on: target });
-  if (r.ok) { MAINT = !!r.maintenance; toast(MAINT ? "🔧 Тех перерыв включён" : "✅ Тех перерыв выключен"); renderAdmin(); }
+  if (r.ok) { MAINT = !!r.maintenance; toast(MAINT ? "[[tools]] Тех перерыв включён" : "[[ok]] Тех перерыв выключен"); renderAdmin(); }
   else toast(r.error);
 }
 async function createPromo() {
@@ -1774,10 +1771,10 @@ async function doBroadcast() {
 
 /* ── Экраны сервиса ── */
 function renderMaintenance() {
-  screen.innerHTML = '<div class="center-screen"><div class="panel reg-panel"><h3>🔧 Тех перерыв</h3><p class="muted">Игра временно недоступна. Загляните позже!</p></div></div>';
+  screen.innerHTML = '<div class="center-screen"><div class="panel reg-panel"><h3>[[tools]] Тех перерыв</h3><p class="muted">Игра временно недоступна. Загляните позже!</p></div></div>';
 }
 function showRegister() {
-  screen.innerHTML = '<div class="center-screen"><div class="panel reg-panel"><h3>⚔️ Придумай ник</h3><p class="muted">Его увидят другие игроки. Выбирается один раз.</p>' +
+  screen.innerHTML = '<div class="center-screen"><div class="panel reg-panel"><h3>[[sword]] Придумай ник</h3><p class="muted">Его увидят другие игроки. Выбирается один раз.</p>' +
     '<input id="reg-name" maxlength="16" placeholder="Ник"><button class="btn btn-play" style="width:100%" onclick="doRegister()">Создать</button></div></div>';
 }
 async function doRegister() {
@@ -1835,9 +1832,9 @@ function refresh() {
 window.addEventListener("error", function (e) {
   var s = $("#screen");
   if (s) {
-    s.innerHTML = '<div class="panel"><h3>⚠️ Ошибка: ' + esc((e && e.message) || "JS error") + '</h3>' +
+    s.innerHTML = '<div class="panel"><h3>[[alert]] Ошибка: ' + esc((e && e.message) || "JS error") + '</h3>' +
       '<p class="muted">' + esc((e && e.filename) || "") + ':' + esc((e && e.lineno) || "") + '</p>' +
-      '<button class="btn" style="margin-top:10px" onclick="location.reload()">🔄 Обновить</button></div>';
+      '<button class="btn" style="margin-top:10px" onclick="location.reload()">[[refresh]] Обновить</button></div>';
   }
 });
 
@@ -1846,7 +1843,7 @@ window.addEventListener("error", function (e) {
   adaptScreen();
   tryFullscreen();
   var timeout = setTimeout(function () {
-    if (!STATE) screen.innerHTML = '<div class="panel" style="margin-top:30px;text-align:center"><h3>⚠️ Долгая загрузка</h3><p class="muted">Сервер не ответил. Обновите страницу.</p><button class="btn" onclick="location.reload()">🔄 Обновить</button></div>';
+    if (!STATE) screen.innerHTML = '<div class="panel" style="margin-top:30px;text-align:center"><h3>[[alert]] Долгая загрузка</h3><p class="muted">Сервер не ответил. Обновите страницу.</p><button class="btn" onclick="location.reload()">[[refresh]] Обновить</button></div>';
   }, 10000);
   Promise.all([
     fetch("/api/meta").then(function (r) { return r.json(); }),
@@ -1863,10 +1860,10 @@ window.addEventListener("error", function (e) {
       if (IS_ADMIN) { var b = $("#m-admin"); if (b) b.classList.remove("hidden"); }
       render();
     } else {
-      screen.innerHTML = '<div class="panel"><h3>⛔ Не удалось авторизоваться</h3><p class="muted">' + esc(a.error || "") + '. Откройте мини-апп кнопкой из бота.</p></div>';
+      screen.innerHTML = '<div class="panel"><h3>[[no]] Не удалось авторизоваться</h3><p class="muted">' + esc(a.error || "") + '. Откройте мини-апп кнопкой из бота.</p></div>';
     }
   }).catch(function (e) {
     clearTimeout(timeout);
-    screen.innerHTML = '<div class="panel"><h3>⚠️ Нет связи с сервером</h3><p class="muted">' + esc(e.message) + '</p><button class="btn" onclick="location.reload()">🔄 Обновить</button></div>';
+    screen.innerHTML = '<div class="panel"><h3>[[alert]] Нет связи с сервером</h3><p class="muted">' + esc(e.message) + '</p><button class="btn" onclick="location.reload()">[[refresh]] Обновить</button></div>';
   });
 })();
