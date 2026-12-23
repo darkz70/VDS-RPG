@@ -12,7 +12,7 @@ bad()  { echo "FAIL - $1"; FAIL=$((FAIL+1)); }
 echo "== VDS RPG : Между Мирами — проверка =="
 
 # 1. Файлы на месте
-for f in wsgi.py requirements.txt vdsrpg/api.py vdsrpg/bot.py vdsrpg/engine.py vdsrpg/data.py vdsrpg/config.py vdsrpg/security.py vdsrpg/store.py vdsrpg/tgapi.py webapp/index.html webapp/app.js webapp/style.css; do
+for f in wsgi.py requirements.txt vdsrpg/api.py vdsrpg/bot.py vdsrpg/engine.py vdsrpg/data.py vdsrpg/config.py vdsrpg/security.py vdsrpg/store.py vdsrpg/tgapi.py webapp/index.html webapp/app.js webapp/icons.js webapp/style.css; do
   [ -f "$f" ] && ok "файл $f" || bad "нет файла $f"
 done
 
@@ -22,8 +22,9 @@ if python3 -m py_compile vdsrpg/*.py wsgi.py run_local.py 2>/dev/null; then ok "
 # 3. Синтаксис JS (только проверка, НЕ запуск — window есть только в браузере)
 if command -v node >/dev/null 2>&1; then
   node --check webapp/app.js 2>/dev/null && ok "синтаксис app.js" || bad "синтаксис app.js"
+  node --check webapp/icons.js 2>/dev/null && ok "синтаксис icons.js" || bad "синтаксис icons.js"
 else
-  echo "SKIP - node не найден, синтаксис app.js не проверен"
+  echo "SKIP - node не найден, синтаксис JS не проверен"
 fi
 
 # 4. Зависимости
