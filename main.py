@@ -34,16 +34,11 @@ def maybe_setup_webhook() -> None:
     if not (config.BOT_TOKEN and config.PUBLIC_URL):
         logger.info("BOT_TOKEN/PUBLIC_URL не заданы — webhook настраивается вручную через /setup")
         return
-    from vdsrpg import tgapi
+    from vdsrpg import bot, tgapi
     url = config.PUBLIC_URL.rstrip("/") + "/webhook"
     try:
         tgapi.set_webhook(config.BOT_TOKEN, url)
-        tgapi.set_my_commands(config.BOT_TOKEN, [
-            {"command": "start", "description": "Начать игру 🎮"},
-            {"command": "profile", "description": "Мой профиль"},
-            {"command": "admin", "description": "Админ-панель 🛠"},
-            {"command": "help", "description": "Помощь"},
-        ])
+        tgapi.set_my_commands(config.BOT_TOKEN, bot.COMMANDS)
         logger.info("Webhook установлен: %s", url)
     except Exception as e:
         logger.warning("Автоустановка webhook не удалась (повторите через /setup): %s", e)

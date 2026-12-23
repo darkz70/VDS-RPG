@@ -1404,14 +1404,8 @@ async function claimBrew(bid) { var r = await api("/api/brew/claim", { brew_id: 
 async function usePotion(pid) { var r = await api("/api/potion/use", { potion_id: pid }); toast(r.ok ? "Использовано" : r.error); refresh(); }
 
 /* ── Профиль ── */
-// Keep API values as the emoji identifiers accepted by /api/profile/customize;
-// render their redesigned SVG counterparts in the Mini App.
-var PROFILE_ICONS = ["🌒","🩸","🔥","🧊","🕳️","🌀","💀","✨","⚡","🌿","💎","⚙️","👑","🐉","🦂","🐺","🦅","🎯","🎲","🃏","🏆","⚔️"];
-var PROFILE_ICON_MARKERS = ["moon","blood","fire","ice","void","rift","skull","spark","bolt","leaf","crystal","gear","crown","dragon","scorpion","wolf","eagle","target","dice","card","trophy","sword"];
-function profileIconMarkup(icon) {
-  var index = PROFILE_ICONS.indexOf(icon);
-  return index >= 0 ? "[[" + PROFILE_ICON_MARKERS[index] + "]]" : (icon || "[[moon]]");
-}
+// The marker values are persisted by the API and rendered as local SVG icons.
+var PROFILE_ICONS = ["[[moon]]","[[blood]]","[[fire]]","[[ice]]","[[void]]","[[rift]]","[[skull]]","[[spark]]","[[bolt]]","[[leaf]]","[[crystal]]","[[gear]]","[[crown]]","[[dragon]]","[[scorpion]]","[[wolf]]","[[eagle]]","[[target]]","[[dice]]","[[card]]","[[trophy]]","[[sword]]"];
 var PROFILE_FRAMES = [
   { key: "none",   name: "Без рамки",   cls: "" },
   { key: "bronze", name: "Бронза",      cls: "frame-bronze" },
@@ -1432,14 +1426,14 @@ var PROFILE_BACKGROUNDS = [
 ];
 
 function renderProfile() {
-  var prof = (STATE && STATE.profile) || { icon: "🌒", frame: "none", title: "Новичок", bg: "default" };
+  var prof = (STATE && STATE.profile) || { icon: "[[moon]]", frame: "none", title: "Новичок", bg: "default" };
   var frameCls = "";
   PROFILE_FRAMES.forEach(function (f) { if (f.key === prof.frame) frameCls = f.cls; });
   var bgCls = "";
   PROFILE_BACKGROUNDS.forEach(function (b) { if (b.key === prof.bg) bgCls = b.cls; });
   var icons = "";
   PROFILE_ICONS.forEach(function (ic) {
-    icons += '<button class="pf-icon' + (prof.icon === ic ? " on" : "") + '" onclick="profileSet(\'icon\',\'' + ic + '\')">' + profileIconMarkup(ic) + '</button>';
+    icons += '<button class="pf-icon' + (prof.icon === ic ? " on" : "") + '" onclick="profileSet(\'icon\',\'' + ic + '\')">' + ic + '</button>';
   });
   var frames = "";
   PROFILE_FRAMES.forEach(function (f) {
@@ -1453,7 +1447,7 @@ function renderProfile() {
   PROFILE_BACKGROUNDS.forEach(function (b) {
     bgs += '<button class="btn small' + (prof.bg === b.key ? " on" : "") + '" onclick="profileSet(\'bg\',\'' + b.key + '\')">' + b.name + '</button>';
   });
-  var html = '<div class="panel profile-panel ' + bgCls + '"><div class="pf-head ' + frameCls + '"><div class="pf-face">' + profileIconMarkup(prof.icon) + '</div><div><h3>' + esc(STATE.name || "") + '</h3><p class="muted">' + prof.title + ' · [[spark]] ' + (STATE.level || 1) + '</p></div></div>' +
+  var html = '<div class="panel profile-panel ' + bgCls + '"><div class="pf-head ' + frameCls + '"><div class="pf-face">' + prof.icon + '</div><div><h3>' + esc(STATE.name || "") + '</h3><p class="muted">' + prof.title + ' · [[spark]] ' + (STATE.level || 1) + '</p></div></div>' +
     '<div class="row"><span>Опыт</span><b>&nbsp;' + fmt(STATE.xp) + ' / ' + fmt(STATE.xp_need || 0) + '</b></div>' +
     '<div class="row"><span>Глава</span><b>&nbsp;' + (STATE.chapter || 1) + '</b></div>' +
     '<div class="row"><span>Свитки боссов</span><b>&nbsp;' + fmt(STATE.boss_scroll_claimed || 0) + '</b></div>' +

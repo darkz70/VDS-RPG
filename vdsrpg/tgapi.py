@@ -31,6 +31,11 @@ def send_message(token, chat_id, text, parse_mode="HTML", reply_markup=None, dis
     return call(token, "sendMessage", **params)
 
 
+def edit_message(token, chat_id, message_id, text, reply_markup=None):
+    return call(token, "editMessageText", chat_id=chat_id, message_id=message_id, text=text,
+                parse_mode="HTML", reply_markup=reply_markup or {"inline_keyboard": []})
+
+
 def answer_callback(token, callback_query_id, text=None, show_alert=False):
     params = {"callback_query_id": callback_query_id, "show_alert": show_alert}
     if text:
@@ -58,7 +63,7 @@ def set_my_commands(token, commands):
     return call(token, "setMyCommands", commands=commands)
 
 
-def set_chat_menu_button(token, chat_id=None, text="🎮 Открыть игру", webapp_url=None):
+def set_chat_menu_button(token, chat_id=None, text="Открыть игру", webapp_url=None):
     params = {"text": text, "menu_button": {"type": "web_app", "text": text, "web_app": {"url": webapp_url}}}
     if chat_id:
         params["chat_id"] = chat_id
